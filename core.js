@@ -2,8 +2,9 @@
 /* Data model, dates and statistics. No DOM in this file.
 
    S.ex     {id: {n: name, m: muscle, bw: bodyweight exercise?}}
-   S.plan   [{id, day 0-6, title, sub, kind: gym|cardio|other, items: [{x: exercise id, sets, reps}]}]
+   S.plan   [{id, day 0-6, title, sub, kind: gym|cardio|yoga|other, items: [{x: exercise id, sets, reps}]}]
    S.weeks  {"<monday>": {s: [{id, p: plan id, day, title, sub, kind, done, custom, note, km, min,
+                               yt: yoga type, yl: yoga level,
                                items: [{x, reps, sets: [{w, r, d: ticked}]}]}]}}
    S.body   [{d: date, kg}]
    A week is a copy of the plan, made when first edited, so changing one never alters another. */
@@ -12,6 +13,9 @@ const KEY = "training-log.v1";
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MUSCLES = ["Chest", "Back", "Shoulders", "Biceps", "Triceps", "Quads", "Hamstrings", "Glutes", "Calves", "Core", "Other"];
+
+const YOGA = ["Vinyasa", "Hatha", "Ashtanga", "Yin", "Restorative", "Hot yoga", "Power", "Iyengar", "Kundalini", "Other"];
+const LEVELS = ["Beginner", "Intermediate", "Expert"];
 
 /* ---------- dates: always local, stored as YYYY-MM-DD ---------- */
 const iso = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -74,7 +78,12 @@ function load() {
   }
   return starter();
 }
-function normal(o) { o.set = Object.assign({ rest: 90, sound: true }, o.set); o.backup = o.backup || ""; return o; }
+function normal(o) {
+  o.set = Object.assign({ rest: 90, sound: true }, o.set); o.backup = o.backup || "";
+  /* yoga used to be saved as "other" */
+  for (const s of o.plan.concat(...Object.values(o.weeks).map(w => w.s))) if (s.kind === "other" && /yoga/i.test(s.title)) s.kind = "yoga";
+  return o;
+}
 function save() {
   index = null;
   try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { return false; }
@@ -89,7 +98,7 @@ const blankItem = i => ({ x: i.x, reps: i.reps, sets: Array.from({ length: i.set
 function week(k) { return S.weeks[k] || virt[k] || (virt[k] = { s: S.plan.map(fromPlan) }); }
 function touch(k) { if (!S.weeks[k]) S.weeks[k] = week(k); return S.weeks[k]; }
 const counts = s => s.d && num(s.r) > 0;
-const started = s => !!(s.done || s.note || s.km || s.min || s.items.some(i => i.sets.some(t => t.w !== "" || t.r !== "")));
+const started = s => !!(s.done || s.note || s.km || s.min || s.yt || s.yl || s.items.some(i => i.sets.some(t => t.w !== "" || t.r !== "")));
 
 /* A plan edit reaches this week and later ones, except sessions already started or changed by hand. */
 function planChanged(id) {

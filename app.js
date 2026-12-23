@@ -43,7 +43,7 @@ let rw = innerWidth; addEventListener("resize", () => { if (innerWidth !== rw) {
 
 /* ---------- TRAIN: the week ---------- */
 const describe = s => s.kind === "gym" ? s.items.length + (s.items.length === 1 ? " exercise" : " exercises")
-  : [num(s.km) ? num(s.km) + " km" : "", num(s.min) ? num(s.min) + " min" : ""].filter(Boolean).join(", ");
+  : [s.kind === "yoga" && s.yt, s.kind === "yoga" && s.yl, s.kind !== "yoga" && num(s.km) ? num(s.km) + " km" : "", num(s.min) ? num(s.min) + " min" : ""].filter(Boolean).join(", ");
 function weekScreen() {
   const w = week(cur), done = w.s.filter(s => s.done).length, now = mondayOf(today());
   const install = !matchMedia("(display-mode: standalone)").matches && !navigator.standalone && !S.set.hint
@@ -84,9 +84,9 @@ function sessionMenu(k, id) {
 }
 function addSession() {
   sheet(`<h2>Add a session</h2>${S.plan.length ? `<p class="mut">From your plan</p><div class="chips">${S.plan.map(p => `<button class="chip" data-a="plan" data-v="${p.id}">${esc(p.title)}</button>`).join("")}</div>` : ""}
-    <p class="mut">Something new</p><div class="chips"><button class="chip" data-a="new" data-v="gym">Gym</button><button class="chip" data-a="new" data-v="cardio">Run or ride</button><button class="chip" data-a="new" data-v="other">Other</button></div>`, {
+    <p class="mut">Something new</p><div class="chips"><button class="chip" data-a="new" data-v="gym">Gym</button><button class="chip" data-a="new" data-v="cardio">Run or ride</button><button class="chip" data-a="new" data-v="yoga">Yoga</button><button class="chip" data-a="new" data-v="other">Other</button></div>`, {
     plan(e) { put(fromPlan(S.plan.find(p => p.id === e.dataset.v))); },
-    new(e) { const v = e.dataset.v; put(fromPlan({ id: "", day: 0, title: { gym: "Gym session", cardio: "Run", other: "Activity" }[v], sub: "", kind: v, items: [] })); }
+    new(e) { const v = e.dataset.v; put(fromPlan({ id: "", day: 0, title: { gym: "Gym session", cardio: "Run", yoga: "Yoga", other: "Activity" }[v], sub: "", kind: v, items: [] })); }
   });
   function put(s) {
     s.day = cur === mondayOf(today()) ? (new Date().getDay() + 6) % 7 : 0; s.moved = true;
@@ -106,6 +106,10 @@ function sessionScreen() {
   const head = `<div class="head"><a class="ic" href="#week" aria-label="Back to the week">‹</a><h1>${esc(s.title)}<div class="mut" style="font-family:var(--sans);letter-spacing:0">${DAYS[s.day]} ${fmt(date)}</div></h1><button class="ic" data-a="smenu" data-v="${s.id}" aria-label="Session options">⋯</button></div>`;
   const note = `<label class="f" style="margin-top:14px">Notes<textarea data-n="note" placeholder="How it felt, what to change">${esc(s.note)}</textarea></label>`;
   const fin = `<button class="btn" data-a="finish">${s.done ? "Mark as not done" : "Finish session"}</button>`;
+  if (s.kind === "yoga") {
+    const pick = (n, label, list) => `<label class="f grow">${label}<select data-n="${n}"><option value="">Choose</option>${list.map(v => `<option${v === s[n] ? " selected" : ""}>${v}</option>`).join("")}</select></label>`;
+    return head + `<div class="card"><div class="row">${pick("yt", "Type of yoga", YOGA)}${pick("yl", "Intensity", LEVELS)}</div><label class="f">Time, minutes<input data-n="min" inputmode="decimal" value="${esc(s.min)}"></label>${note}</div>` + fin;
+  }
   if (s.kind !== "gym") return head + `<div class="card"><div class="row"><label class="f grow">Distance, km<input data-n="km" inputmode="decimal" value="${esc(s.km)}"></label><label class="f grow">Time, minutes<input data-n="min" inputmode="decimal" value="${esc(s.min)}"></label></div><p id="pace" class="mut">${pace(s)}</p>${note}</div>` + fin;
   return head + s.items.map((it, i) => {
     const last = lastTime(it.x, date, s.id), bw = (S.ex[it.x] || {}).bw;
@@ -272,7 +276,7 @@ function planScreen() {
     <h2>Exercises</h2><button class="btn sec" style="background:var(--card)" data-a="lib">Edit your exercise list</button>`;
   return `<div class="head"><a class="ic" href="#plan" aria-label="Back to the plan">‹</a><h1>${esc(p.title)}</h1></div>
     <div class="card"><label class="f">Name<input data-p="title" value="${esc(p.title)}"></label><label class="f">Details<input data-p="sub" value="${esc(p.sub)}" placeholder="Time, distance, a reminder"></label>
-    <label class="f">Type<select data-p="kind">${[["gym", "Gym"], ["cardio", "Run or ride"], ["other", "Other"]].map(([v, t]) => `<option value="${v}"${v === p.kind ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+    <label class="f">Type<select data-p="kind">${[["gym", "Gym"], ["cardio", "Run or ride"], ["yoga", "Yoga"], ["other", "Other"]].map(([v, t]) => `<option value="${v}"${v === p.kind ? " selected" : ""}>${t}</option>`).join("")}</select></label>
     <p class="mut">Day</p>${chips("pday", DAYS.map((n, i) => [i, n.slice(0, 3)]), p.day, true)}</div>
     ${p.kind === "gym" ? p.items.map((it, i) => `<div class="card" data-i="${i}"><div class="row"><h3 class="grow">${esc(exName(it.x))}</h3><button class="ic" data-a="pup" ${i ? "" : "disabled"} aria-label="Move up">↑</button><button class="ic" data-a="pdown" ${i < p.items.length - 1 ? "" : "disabled"} aria-label="Move down">↓</button><button class="ic" data-a="pdel" aria-label="Remove ${esc(exName(it.x))}">×</button></div>
       <div class="row" style="margin-top:10px"><div class="step"><button class="ic" data-a="less" aria-label="Fewer sets">−</button><b>${it.sets}</b><button class="ic" data-a="plus" aria-label="More sets">+</button></div><span class="mut">sets of</span><input data-pr class="grow" value="${esc(it.reps)}" aria-label="Rep target" placeholder="8–12"></div>
