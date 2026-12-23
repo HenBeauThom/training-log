@@ -9,9 +9,9 @@ function ticks(lo, hi, n, whole) {
   return out;
 }
 
-/* opt: {type: "line"|"bar", unit, label(p), tip(p)} */
+/* opt: {type: "line"|"bar", unit, label, tip(p)}. Time off is shaded on every chart. */
 function chart(box, pts, opt) {
-  const W = box.clientWidth, H = 190, L = 38, R = 14, T = 18, B = 26;
+  const W = box.clientWidth, H = 200, L = 38, R = 14, T = 28, B = 26;
   if (!W) return;
   if (!pts.length) { box.innerHTML = '<p class="empty">Nothing logged in this period yet.</p>'; return; }
   const bar = opt.type === "bar", vs = pts.map(p => p.v), hi = Math.max(...vs), lo = Math.min(...vs);
@@ -22,6 +22,18 @@ function chart(box, pts, opt) {
   const x = (p, i) => bar ? L + slot * (i + .5) : pts.length < 2 || t1 === t0 ? (L + W - R) / 2 : L + 6 + (W - L - R - 12) * (+day(p.d) - t0) / (t1 - t0);
   const xs = pts.map(x);
   let g = ts.map(t => `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/><text x="${L - 7}" y="${y(t) + 4}" text-anchor="end">${kfmt(t)}</text>`).join("");
+
+  const end = p => bar ? plus(p.d, 6) : p.d, offs = offIn(pts[0].d, end(pts[pts.length - 1]));
+  const pos = d => L + 6 + (W - L - R - 12) * Math.max(0, Math.min(1, (+day(d) - t0) / (t1 - t0)));
+  let bands = "", iconAt = -99;
+  for (const f of offs) {
+    let a, b;
+    if (bar) { const hit = pts.map((p, i) => i).filter(i => pts[i].d <= f.to && end(pts[i]) >= f.from); if (!hit.length) continue; a = L + slot * hit[0]; b = L + slot * (hit[hit.length - 1] + 1); }
+    else if (t1 === t0) continue; else { a = pos(f.from) - 3; b = pos(f.to) + 3; }
+    bands += `<rect class="band" x="${a}" y="${T}" width="${b - a}" height="${H - T - B}"/>`;
+    if ((a + b) / 2 - iconAt >= 18) { iconAt = (a + b) / 2; bands += `<text x="${iconAt}" y="${T - 4}" text-anchor="middle">${OFF[f.kind][0]}</text>`; }
+  }
+  g = bands + g;
 
   let from = -99;                                   // date labels, only where they fit
   xs.forEach((q, i) => {
@@ -40,13 +52,14 @@ function chart(box, pts, opt) {
     if (pts.length <= 40) pts.forEach((p, i) => { g += `<circle class="dot${i === best ? " best" : ""}" cx="${xs[i]}" cy="${y(p.v)}" r="${i === best ? 5.5 : 4}"/>`; });
     g += `<text class="lab" x="${Math.max(L + 16, Math.min(W - R - 12, xs[best]))}" y="${y(hi) - 9}" text-anchor="middle">${kfmt(hi)}</text>`;
   }
-  box.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="${esc(opt.label || "Chart")}, ${pts.length} points, latest ${kfmt(vs[vs.length - 1])} ${esc(opt.unit || "")}">${g}<line class="cross" y1="${T}" y2="${H - B}" hidden/></svg><div class="tip" hidden></div>`;
+  box.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="${esc(opt.label || "Chart")}, ${pts.length} points, latest ${kfmt(vs[vs.length - 1])} ${esc(opt.unit || "")}${offs.length ? ", shaded for " + offs.map(f => OFF[f.kind][1]).join(", ") : ""}">${g}<line class="cross" y1="${T}" y2="${H - B}" hidden/></svg><div class="tip" hidden></div>`;
 
   const tip = box.querySelector(".tip"), cross = box.querySelector(".cross");
   const show = e => {
     const px = e.clientX - box.getBoundingClientRect().left;
     let i = 0; xs.forEach((q, j) => { if (Math.abs(q - px) < Math.abs(xs[i] - px)) i = j; });
     tip.hidden = false; tip.textContent = opt.tip ? opt.tip(pts[i]) : fmt(pts[i].d) + ": " + kfmt(pts[i].v) + " " + (opt.unit || "");
+    const f = offIn(pts[i].d, end(pts[i]))[0]; if (f) tip.textContent += " · " + OFF[f.kind][1];
     tip.style.left = Math.max(0, Math.min(W - tip.offsetWidth, xs[i] - tip.offsetWidth / 2)) + "px";
     cross.removeAttribute("hidden"); cross.setAttribute("x1", xs[i]); cross.setAttribute("x2", xs[i]);
   };

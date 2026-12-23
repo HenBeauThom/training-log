@@ -7,6 +7,7 @@
                                yt: yoga type, yl: yoga level,
                                items: [{x, reps, sets: [{w, r, d: ticked}]}]}]}}
    S.body   [{d: date, kg}]
+   S.off    [{id, from, to, kind: key of OFF, note}]  holidays, illness and so on; both dates included
    A week is a copy of the plan, made when first edited, so changing one never alters another. */
 
 const KEY = "training-log.v1";
@@ -16,6 +17,9 @@ const MUSCLES = ["Chest", "Back", "Shoulders", "Biceps", "Triceps", "Quads", "Ha
 
 const YOGA = ["Vinyasa", "Hatha", "Ashtanga", "Yin", "Restorative", "Hot yoga", "Power", "Iyengar", "Kundalini", "Other"];
 const LEVELS = ["Beginner", "Intermediate", "Expert"];
+
+const OFF = { holiday: ["🏖️", "Holiday"], sick: ["🤒", "Sick"], injury: ["🩹", "Injured"], other: ["⏸️", "Time off"] };
+const OFF_DAYS = 3;   // a week with this many days off is left out of averages and never breaks a streak
 
 /* ---------- dates: always local, stored as YYYY-MM-DD ---------- */
 const iso = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -52,7 +56,7 @@ function starter() {
   }
   const s = (day, title, items) => ({ id: uid(), day, title, sub: "", kind: "gym", items: items.map(([x, sets, reps]) => ({ x: slug(x), sets, reps })) });
   return {
-    v: 1, ex, weeks: {}, body: [], set: { rest: 90, sound: true }, backup: "",
+    v: 1, ex, weeks: {}, body: [], off: [], set: { rest: 90, sound: true }, backup: "",
     plan: [
       s(0, "Push", [["Bench press", 4, "6–8"], ["Overhead press", 3, "8–12"], ["Flys", 3, "12–15"], ["Tricep extensions", 3, "12–15"]]),
       s(2, "Pull", [["Pull-ups", 3, "6–10"], ["Seated row", 3, "10–12"], ["Face pulls", 3, "15–20"], ["Hammer curls", 3, "10–12"]]),
@@ -80,6 +84,8 @@ function load() {
 }
 function normal(o) {
   o.set = Object.assign({ rest: 90, sound: true }, o.set); o.backup = o.backup || "";
+  const date = /^\d{4}-\d\d-\d\d$/;
+  o.off = (Array.isArray(o.off) ? o.off : []).filter(f => f && date.test(f.from) && date.test(f.to) && f.from <= f.to && Object.hasOwn(OFF, f.kind));
   /* yoga used to be saved as "other" */
   for (const s of o.plan.concat(...Object.values(o.weeks).map(w => w.s))) if (s.kind === "other" && /yoga/i.test(s.title)) s.kind = "yoga";
   return o;
@@ -151,11 +157,22 @@ function isBest(x, set, k, sid, date) {
 }
 const lastTime = (x, date, sid) => history(x).filter(h => h.d <= date && h.sid !== sid).pop();
 
+const offOn = d => S.off.find(f => f.from <= d && d <= f.to);
+const offDays = k => DAYS.filter((_, i) => offOn(plus(k, i))).length;
+const offIn = (from, to) => S.off.filter(f => f.from <= to && f.to >= from);
+/* Weeks that count towards an average: finished, and not mostly time off. */
+function typical(w) { const past = w.filter(r => r.k < mondayOf(today())), on = past.filter(r => r.off < OFF_DAYS); return on.length ? on : past; }
+function streakOf(w) {
+  let n = 0; const now = mondayOf(today());
+  for (const r of [...w].reverse()) { if (r.done >= 3) n++; else if (r.k < now && r.off < OFF_DAYS) break; }
+  return n;
+}
+
 /* One row per week from the first saved week in range up to now, empty weeks included. */
 function weekly(since) {
   const now = mondayOf(today()), ks = Object.keys(S.weeks).filter(k => k <= now && k >= mondayOf(since) && S.weeks[k].s.some(started)).sort(), out = [];
   if (ks.length) for (let k = ks[0]; k <= now; k = plus(k, 7)) {
-    const r = { k, done: 0, of: 0, vol: 0, sets: 0, km: 0, m: {} };
+    const r = { k, done: 0, of: 0, vol: 0, sets: 0, km: 0, m: {}, off: offDays(k) };
     if (S.weeks[k]) for (const s of S.weeks[k].s) {
       r.of++; if (s.done) r.done++;
       r.km += num(s.km);

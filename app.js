@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = 5;                                        // keep in step with VERSION in sw.js
+const APP_VERSION = 6;                                        // keep in step with VERSION in sw.js
 const $ = (q, el = document) => el.querySelector(q);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const view = $("#view"), sheetEl = $("#sheet");
@@ -11,9 +11,10 @@ let R = {};                                                   // current route
 let draw = null;                                              // redraws charts on resize
 
 /* ---------- small helpers ---------- */
-function toast(t) { const e = $("#toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("on"), 2600); }
+function toast(t) { const e = $("#toast"); (sheetEl.open ? sheetEl : document.body).append(e); e.textContent = t; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("on"), 2600); }
 function commit() { if (!save()) toast("Couldn't save. This phone's storage may be full."); }
 function sheet(html, acts) {
+  document.body.append($("#toast"));                          // it may be sitting inside the old sheet
   sheetEl.innerHTML = html; sheetEl.acts = acts || {};
   if (!sheetEl.open) sheetEl.showModal();
   sheetEl.scrollTop = 0;
@@ -63,12 +64,34 @@ function weekScreen() {
     ${cur !== now ? `<button class="btn sec" data-a="now">Back to this week</button>` : ""}
     ${DAYS.map((n, d) => {
       const date = plus(cur, d), here = w.s.filter(s => s.day === d);
-      return `<div class="dh${date === today() ? " now" : ""}"><h2>${n}</h2><span class="mut">${fmt(date)}</span></div>` + (here.length ? here.map(s =>
+      return `<div class="dh${date === today() ? " now" : ""}"><h2>${n}</h2><span class="mut">${fmt(date)}</span>${offOn(date) ? `<button class="flag" data-a="off" data-v="${esc(offOn(date).id)}">${OFF[offOn(date).kind].join(" ")}</button>` : ""}</div>` + (here.length ? here.map(s =>
         `<div class="card sess"><a href="#session/${cur}/${s.id}"><h3>${esc(s.title)}</h3><span class="mut">${esc([describe(s), s.sub].filter(Boolean).join(" · "))}</span></a>
         <button class="ic" data-a="smenu" data-v="${s.id}" aria-label="Options for ${esc(s.title)}">⋯</button>
         <button class="tick" data-a="done" data-v="${s.id}" aria-pressed="${!!s.done}" aria-label="${esc(s.title)} done"><i></i></button></div>`).join("") : `<p class="rest">${oz() ? "Beach day 🏖️" : "Rest day"}</p>`);
     }).join("")}
-    <button class="btn sec" style="margin-top:24px;background:var(--card)" data-a="addsess">Add a session this week</button>`;
+    <button class="btn sec" style="margin-top:24px;background:var(--card)" data-a="addsess">Add a session this week</button>
+    <button class="btn sec" style="background:var(--card)" data-a="off">Flag holiday, illness or injury</button>`;
+}
+
+/* ---------- time off ---------- */
+const span = f => fmt(f.from) + (f.to === f.from ? "" : " to " + fmt(f.to));
+function timeOff(id) {
+  const now = today(), start = R.tab === "week" && cur !== mondayOf(now) ? cur : now;
+  const f = S.off.find(o => o.id === id) || { from: start, to: start, kind: "holiday", note: "" };
+  sheet(`<h2>${id ? "Edit time off" : "Flag time off"}</h2><p class="mut">It's shaded on your charts. Weeks with ${OFF_DAYS} or more days off don't count towards your averages or break your streak.</p>
+    <label class="f">Reason<select id="ok">${Object.keys(OFF).map(k => `<option value="${k}"${k === f.kind ? " selected" : ""}>${OFF[k].join(" ")}</option>`).join("")}</select></label>
+    <div class="row"><label class="f grow">First day<input id="of" type="date" value="${f.from}"></label><label class="f grow">Last day<input id="ot" type="date" value="${f.to}"></label></div>
+    <label class="f">Note<input id="on" value="${esc(f.note)}" placeholder="Optional"></label>
+    <button class="btn" data-a="ok">Save</button>${id ? `<button class="btn bad" data-a="del">Delete</button>` : ""}`, {
+    ok() {
+      const from = $("#of").value, to = $("#ot").value;
+      if (!from || !to) return toast("Choose both dates");
+      if (to < from) return toast("The last day is before the first");
+      S.off = S.off.filter(o => o.id !== id).concat({ id: id || uid(), from, to, kind: $("#ok").value, note: $("#on").value.trim() }).sort((a, b) => a.from < b.from ? -1 : 1);
+      commit(); shut(); render();
+    },
+    del() { S.off = S.off.filter(o => o.id !== id); commit(); shut(); render(); }
+  });
 }
 
 function sessionMenu(k, id) {
@@ -230,19 +253,20 @@ function progressScreen() {
   return top + { Overview: overview, Exercise: exerciseView, Muscles: muscleView, Body: bodyView }[ui.seg]();
 }
 function overview() {
-  const w = weekly(since()), full = w.filter(r => r.k < mondayOf(today()));
+  const w = weekly(since()), full = typical(w);
   if (!w.length) return `<div class="card"><p class="empty">Log a session and your charts start here.</p></div>`;
   const avg = f => full.length ? sum(full, f) / full.length : 0, tr = trends(since());
-  let streak = 0; for (const r of [...full].reverse()) { if (r.done >= 3) streak++; else break; } if (w[w.length - 1].done >= 3) streak++;
+  const streak = streakOf(w), offs = offIn(since(), "9999-12-31").reverse();
   draw = () => {
     chart($("#c1"), w.map(r => ({ d: r.k, v: r.done, of: r.of })), { type: "bar", unit: "sessions", label: "Sessions per week", tip: p => `Week of ${fmt(p.d)}: ${p.v} of ${p.of}` });
     chart($("#c2"), w.map(r => ({ d: r.k, v: r.vol, s: r.sets })), { type: "bar", unit: "kg", label: "Weight lifted per week", tip: p => `Week of ${fmt(p.d)}: ${Math.round(p.v).toLocaleString()} kg, ${p.s} sets` });
     if ($("#c3")) chart($("#c3"), w.map(r => ({ d: r.k, v: r.km })), { type: "bar", unit: "km", label: "Distance per week", tip: p => `Week of ${fmt(p.d)}: ${round(p.v, 1)} km` });
   };
   return `<div class="tiles"><div class="tile"><span class="big">${round(avg(r => r.done), 1)}</span><small>sessions a week</small></div><div class="tile"><span class="big">${round(avg(r => r.sets))}</span><small>sets a week</small></div><div class="tile"><span class="big">${streak}</span><small>week streak of 3+ sessions</small></div></div>
-    ${chartCard("c1", "Sessions done each week", "Averages above leave out the current week.")}
+    ${chartCard("c1", "Sessions done each week", "Averages above leave out this week" + (w.some(r => r.off >= OFF_DAYS) ? " and weeks you were mostly off." : "."))}
     ${chartCard("c2", "Weight lifted each week", "Weight × reps over every set, in kg.")}
     ${w.some(r => r.km) ? chartCard("c3", "Distance each week", "") : ""}
+    <h2>Time off</h2><div class="card list">${offs.map(f => `<button class="li" data-a="off" data-v="${esc(f.id)}"><span class="grow"><b>${OFF[f.kind].join(" ")}</b><small>${esc([span(f), f.note].filter(Boolean).join(" · "))}</small></span></button>`).join("") || `<p class="mut" style="padding:12px 0 0">Nothing flagged in this period.</p>`}<button class="btn sec" style="margin:8px 0 12px" data-a="off">Flag holiday, illness or injury</button></div>
     <h2>What's moving</h2><p class="mut" style="margin:0 2px 8px">Your last few sessions against your first few in this period. Tap one for its chart.</p>
     <div class="card list">${tr.map(t => `<button class="li" data-a="openx" data-v="${esc(t.x)}"><span class="grow"><b>${esc(exName(t.x))}</b><small>${METRICS[t.m].n}</small></span>${spark(t.p)}<span class="val" style="width:52px">${pct(t.pct)}</span></button>`).join("") || `<p class="mut" style="padding:12px 0">Needs at least four sessions of an exercise in this period.</p>`}</div>`;
 }
@@ -260,7 +284,7 @@ function exerciseView() {
     <h2>Every session</h2><div class="card list">${hist.map(h => `<a class="li" href="#session/${h.k}/${h.sid}"><span class="grow"><b>${fmt(h.d)}</b><small>${showSets(x, h.sets)}</small></span><span class="val">${round(M.f(h), 1).toLocaleString()} <small style="display:inline">${M.u}</small></span></a>`).join("") || `<p class="mut" style="padding:12px 0">None in this period.</p>`}</div>`;
 }
 function muscleView() {
-  const w = weekly(since()), full = w.filter(r => r.k < mondayOf(today())), base = full.length ? full : w;
+  const w = weekly(since()), full = typical(w), base = full.length ? full : w;
   if (!w.length) return `<div class="card"><p class="empty">Log a session and your muscle balance appears here.</p></div>`;
   const rows = MUSCLES.map(m => [m, sum(base, r => r.m[m] || 0) / base.length]).filter(r => r[1] || !["Other"].includes(r[0])).sort((a, b) => b[1] - a[1]), top = rows[0][1] || 1;
   const m = MUSCLES.includes(ui.mus) ? ui.mus : rows[0][0];
@@ -328,6 +352,7 @@ const plan = () => S.plan.find(q => q.id === R.a);
 const changed = p => { planChanged(p.id); commit(); render(); };
 const ACT = {
   hint() { S.set.hint = 1; commit(); render(); },
+  off(e) { timeOff(e.dataset.v || ""); },
   holiday() { S.set.oz = !S.set.oz; commit(); skin(); render(); if (S.set.oz) { scrollTo(0, 0); party(); setTimeout(run, 4500); toast("G'day! Holiday mode is on"); } else toast("Back to normal"); },
   wk(e) { cur = plus(cur, +e.dataset.v); render(); }, now() { cur = mondayOf(today()); render(); },
   done(e) { const s = touch(cur).s.find(q => q.id === e.dataset.v); s.done = !s.done; commit(); render(); },
