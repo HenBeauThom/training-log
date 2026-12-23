@@ -47,7 +47,7 @@ label.f{display:block;font-size:14px;color:var(--ink2);margin-bottom:12px}label.
 .hero .range{flex:1;text-align:center;font-weight:700}
 .hero .big{font-size:64px;line-height:1}
 .hero .of{font-family:var(--serif);font-size:21px}
-.dots{display:flex;gap:5px;margin-top:12px}.dots i{height:9px;flex:1;border-radius:9px;background:rgba(255,255,255,.5)}.dots .on{background:#4B378A}
+.dots{display:flex;gap:5px;margin-top:12px}.dots i{height:9px;flex:1;border-radius:9px;background:rgba(255,255,255,.5)}.dots .on{background:var(--onholo)}
 .dh{display:flex;align-items:baseline;gap:9px;margin:20px 4px 8px}.dh h2{margin:0}.dh.now h2::after{content:"Today";font:700 13px var(--sans);letter-spacing:0;background:var(--btn);color:var(--onbtn);border-radius:9px;padding:3px 8px;margin-left:9px;vertical-align:4px}
 .rest{color:var(--ink2);font-size:15px;margin:0 4px}
 .sess{display:flex;align-items:center;padding:0;margin-bottom:8px}
@@ -104,3 +104,23 @@ dialog h2{margin:0 0 12px}
 .even{display:flex;flex-wrap:nowrap;gap:6px}.even .chip{flex:1 1 auto;padding:0 4px;font-size:14px}
 /* the installed iPhone app blurs what sits just under the status bar */
 @media(display-mode:standalone){#view{padding-top:calc(var(--top) + 30px)}}
+
+/* ---------- holiday mode ---------- */
+.btn.oz-btn{background:var(--card);margin:4px 0 0}
+.oz{--bg:#FFE6C2;--card:#FFFAF1;--soft:#FBE3C3;--field:#FBECD6;--ink:#3B1C10;--ink2:#7B4A31;--line:#F1D5AF;
+  --mark:#0A8791;--best:#C93A17;--btn:#B03F16;--onbtn:#fff;--holo:linear-gradient(180deg,#FFD166,#FF9A56 55%,#F26A6A);--onholo:#3B120A}
+@media(prefers-color-scheme:dark){.oz{--bg:#0E2230;--card:#173445;--soft:#214657;--field:#23495B;--ink:#FFF2DF;--ink2:#BCD0D2;--line:#2C5668;
+  --mark:#45CBC6;--best:#FFA07A;--btn:#FFB44A;--onbtn:#361A08}}
+.oz .hero{padding-bottom:0;overflow:hidden;position:relative}
+.scene{display:block;width:calc(100% + 32px);height:auto;margin:6px -16px 0}
+.roo{position:absolute;left:0;bottom:4px;font-size:36px;line-height:1;transform:scaleX(-1);animation:cross 14s linear infinite}
+.roo i{display:block;font-style:normal;animation:hop .7s ease-in-out infinite alternate}
+@keyframes cross{from{left:-12%}to{left:104%}}
+@keyframes hop{from{transform:translateY(0)}to{transform:translateY(-16px)}}
+.oz #tabs{border-top:0}
+.oz #tabs::before{content:"";position:absolute;left:0;right:0;bottom:calc(100% - 1px);height:12px;background:var(--card);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='12'%3E%3Cpath d='M0 12V7Q12 -3 24 7T48 7V12Z'/%3E%3C/svg%3E") repeat-x;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='12'%3E%3Cpath d='M0 12V7Q12 -3 24 7T48 7V12Z'/%3E%3C/svg%3E") repeat-x}
+.party{position:fixed;inset:0;z-index:8;pointer-events:none;overflow:hidden}
+.party span{position:absolute;top:-50px;font-size:34px;animation:fall 3s ease-in both}
+@keyframes fall{to{transform:translateY(calc(100vh + 100px)) rotate(200deg)}}
+@media(prefers-reduced-motion:reduce){.roo{animation:none;left:8%}.roo i{animation:none}.party{display:none}}

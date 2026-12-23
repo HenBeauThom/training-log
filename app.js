@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = 3;                                        // keep in step with VERSION in sw.js
+const APP_VERSION = 4;                                        // keep in step with VERSION in sw.js
 const $ = (q, el = document) => el.querySelector(q);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const view = $("#view"), sheetEl = $("#sheet");
@@ -58,14 +58,15 @@ function weekScreen() {
     ? `<div class="card"><h3>Put this on your home screen</h3><p class="mut">iPhone: tap Share, then Add to Home Screen. Android: open the browser menu, then Install app. Open it from there before you add any data.</p><button class="chip" data-a="hint">Got it</button></div>` : "";
   return install + `<section class="hero"><div class="row"><button class="ic" data-a="wk" data-v="-7" aria-label="Previous week">‹</button><div class="range">${fmt(cur)} to ${fmt(plus(cur, 6))}</div><button class="ic" data-a="wk" data-v="7" aria-label="Next week">›</button></div>
     <div class="row" style="align-items:baseline;margin-top:10px"><span class="big">${done}</span><span class="of">of ${w.s.length} sessions done</span></div>
-    <div class="dots" aria-hidden="true">${w.s.map((s, i) => `<i class="${i < done ? "on" : ""}"></i>`).join("")}</div></section>
+    <div class="dots" aria-hidden="true">${w.s.map((s, i) => `<i class="${i < done ? "on" : ""}"></i>`).join("")}</div>${oz() ? OZ_SCENE : ""}</section>
+    <button class="btn sec oz-btn" data-a="holiday">${oz() ? "Back to normal mode" : "🦘 Activate holiday mode"}</button>
     ${cur !== now ? `<button class="btn sec" data-a="now">Back to this week</button>` : ""}
     ${DAYS.map((n, d) => {
       const date = plus(cur, d), here = w.s.filter(s => s.day === d);
       return `<div class="dh${date === today() ? " now" : ""}"><h2>${n}</h2><span class="mut">${fmt(date)}</span></div>` + (here.length ? here.map(s =>
         `<div class="card sess"><a href="#session/${cur}/${s.id}"><h3>${esc(s.title)}</h3><span class="mut">${esc([describe(s), s.sub].filter(Boolean).join(" · "))}</span></a>
         <button class="ic" data-a="smenu" data-v="${s.id}" aria-label="Options for ${esc(s.title)}">⋯</button>
-        <button class="tick" data-a="done" data-v="${s.id}" aria-pressed="${!!s.done}" aria-label="${esc(s.title)} done"><i></i></button></div>`).join("") : `<p class="rest">Rest day</p>`);
+        <button class="tick" data-a="done" data-v="${s.id}" aria-pressed="${!!s.done}" aria-label="${esc(s.title)} done"><i></i></button></div>`).join("") : `<p class="rest">${oz() ? "Beach day 🏖️" : "Rest day"}</p>`);
     }).join("")}
     <button class="btn sec" style="margin-top:24px;background:var(--card)" data-a="addsess">Add a session this week</button>`;
 }
@@ -193,7 +194,7 @@ function tick() {
   const t = $("#timer"), left = Math.ceil((endAt - Date.now()) / 1000);
   if (left <= 0) {
     clearInterval(tickId); t.hidden = true;
-    if (left > -5) { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); beep(); toast("Rest over. Next set."); }
+    if (left > -5) { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); beep(); toast(oz() ? "Smoko's over, mate. Next set." : "Rest over. Next set."); }
     return;
   }
   if (t.hidden) t.innerHTML = `<b></b><button data-a="more">+30 s</button><button data-a="skip">Skip</button>`;
@@ -327,6 +328,7 @@ const plan = () => S.plan.find(q => q.id === R.a);
 const changed = p => { planChanged(p.id); commit(); render(); };
 const ACT = {
   hint() { S.set.hint = 1; commit(); render(); },
+  holiday() { S.set.oz = !S.set.oz; commit(); skin(); render(); if (S.set.oz) { scrollTo(0, 0); party(); toast("G'day! Holiday mode is on"); } else toast("Back to normal"); },
   wk(e) { cur = plus(cur, +e.dataset.v); render(); }, now() { cur = mondayOf(today()); render(); },
   done(e) { const s = touch(cur).s.find(q => q.id === e.dataset.v); s.done = !s.done; commit(); render(); },
   smenu(e) { sessionMenu(R.tab === "session" ? R.a : cur, e.dataset.v); },
@@ -343,7 +345,7 @@ const ACT = {
       t.d = true; unlockAudio(); rest(S.set.rest);
     }
     commit(); render();
-    if (t.d && isBest(it.x, t, R.a, s.id, plus(R.a, s.day))) toast("New best on " + exName(it.x));
+    if (t.d && isBest(it.x, t, R.a, s.id, plus(R.a, s.day))) toast((oz() ? "Ripper! " : "") + "New best on " + exName(it.x));
   },
   addset(e) { const it = found().items[at(e)], l = it.sets[it.sets.length - 1]; touch(R.a); it.sets.push({ w: l ? l.w : "", r: "", d: false }); commit(); render(); },
   cutset(e) { touch(R.a); found().items[at(e)].sets.pop(); commit(); render(); },
@@ -357,7 +359,7 @@ const ACT = {
       s.custom = false; changed(p || S.plan[S.plan.length - 1]); toast("Plan updated");
     });
   },
-  finish() { const s = found(); touch(R.a); s.done = !s.done; commit(); if (s.done) { $("#timer").hidden = true; clearInterval(tickId); location.hash = "week"; toast(s.title + " done"); } else render(); },
+  finish() { const s = found(); touch(R.a); s.done = !s.done; commit(); if (s.done) { $("#timer").hidden = true; clearInterval(tickId); location.hash = "week"; toast(oz() ? "Good on ya! " + s.title + " done 🦘" : s.title + " done"); } else render(); },
   /* progress */
   seg(e) { ui.seg = e.dataset.v; render(); }, range(e) { ui.range = +e.dataset.v; render(); }, metric(e) { ui.m = e.dataset.v; render(); },
   openx(e) { ui.seg = "Exercise"; ui.x = e.dataset.v; ui.m = ""; render(); scrollTo(0, 0); },
@@ -404,11 +406,12 @@ view.addEventListener("change", e => {
     let o = null; try { o = JSON.parse(x); } catch (_) { }
     t.value = "";
     if (!valid(o)) return toast("That file isn't a Training Log backup");
-    sure("Load this backup?", `It holds ${Object.keys(o.weeks).length} weeks and replaces everything in the app now.`, "Load it", () => { S = normal(o); virt = {}; commit(); render(); toast("Backup loaded"); });
+    sure("Load this backup?", `It holds ${Object.keys(o.weeks).length} weeks and replaces everything in the app now.`, "Load it", () => { S = normal(o); virt = {}; commit(); skin(); render(); toast("Backup loaded"); });
   });
 });
-addEventListener("storage", e => { if (e.key === KEY && e.newValue) { S = load(); index = null; virt = {}; render(); } });
+addEventListener("storage", e => { if (e.key === KEY && e.newValue) { S = load(); index = null; virt = {}; skin(); render(); } });
 
+skin();
 route();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 
