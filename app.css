@@ -102,3 +102,5 @@ dialog h2{margin:0 0 12px}
 #toast{position:fixed;z-index:9;left:50%;transform:translateX(-50%);bottom:calc(var(--bot) + 148px);background:var(--ink);color:var(--card);font-weight:600;font-size:15px;padding:11px 16px;border-radius:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;width:max-content;text-align:center}#toast.on{opacity:1}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .even{display:flex;flex-wrap:nowrap;gap:6px}.even .chip{flex:1 1 auto;padding:0 4px;font-size:14px}
+/* the installed iPhone app blurs what sits just under the status bar */
+@media(display-mode:standalone){#view{padding-top:calc(var(--top) + 30px)}}

@@ -6,7 +6,7 @@ Plain HTML, CSS and JavaScript: no build step, no server, no accounts.
 - `core.js`: data model and statistics
 - `charts.js`: SVG charts
 - `app.js`: screens and actions
-- `sw.js`: offline cache. **Bump `VERSION` with every release**, or phones keep the old files.
+- `sw.js`: offline cache. **Bump `VERSION` here and `APP_VERSION` in `app.js` with every release**, or phones keep the old files.
 
 Run it locally with `python3 -m http.server`, then open http://localhost:8000.
 Host it on any static site with HTTPS, such as GitHub Pages.

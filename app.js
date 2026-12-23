@@ -1,4 +1,5 @@
 "use strict";
+const APP_VERSION = 3;                                        // keep in step with VERSION in sw.js
 const $ = (q, el = document) => el.querySelector(q);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const view = $("#view"), sheetEl = $("#sheet");
@@ -25,9 +26,16 @@ function sure(title, text, yes, fn) {
 const chips = (act, list, on, even) => `<div class="chips${even ? " even" : ""}">${list.map(([v, t]) => `<button class="chip" data-a="${act}" data-v="${esc(v)}" aria-pressed="${String(v) === String(on)}">${esc(t)}</button>`).join("")}</div>`;
 const move = (a, i, by) => { const j = i + by; if (j >= 0 && j < a.length) a.splice(j, 0, a.splice(i, 1)[0]); };
 
+let stale = false;                                            // a newer version is ready
+function refresh() {
+  if (!stale || R.tab === "session" && !/^#?(week|progress|plan|more)?$/.test(location.hash) || !$("#timer").hidden || sheetEl.open || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return false;
+  stale = false; location.reload(); return true;
+}
+
 /* ---------- routing: the phone's back gesture works because each screen is a #hash ---------- */
 function route() {
   shut();
+  if (refresh()) return;
   const p = (location.hash.slice(1) || "week").split("/");
   R = { tab: p[0], a: p[1], b: p[2] };
   if (!SCREENS[R.tab]) R = { tab: "week" };
@@ -294,7 +302,8 @@ function moreScreen() {
   return `<h1>More</h1><div class="card"><h3>Rest timer</h3><p class="mut">Starts when you tick a set.</p>${chips("rest", [[0, "Off"], [60, "1:00"], [90, "1:30"], [120, "2:00"], [180, "3:00"]], S.set.rest)}<p class="mut">Sound when it ends</p>${chips("sound", [[1, "On"], [0, "Off"]], S.set.sound ? 1 : 0)}</div>
     <div class="card"><h3>Backup</h3><p class="mut">Your log, ${n} ${n === 1 ? "week" : "weeks"} so far, is stored only on this phone. Deleting the app deletes it, so save a copy now and then. ${S.backup ? "Last backup: " + fmt(S.backup) + "." : "No backup yet."}</p>
     <button class="btn" data-a="export">Save a backup</button><button class="btn sec" data-a="csv">Export sets as a spreadsheet</button>
-    <label class="btn sec" style="display:grid;place-items:center;cursor:pointer">Load a backup<input type="file" id="file" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px;min-height:0"></label></div>`;
+    <label class="btn sec" style="display:grid;place-items:center;cursor:pointer">Load a backup<input type="file" id="file" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px;min-height:0"></label></div>
+    <p class="mut" style="text-align:center">Version ${APP_VERSION}. Updates install by themselves when you have signal.</p>`;
 }
 async function give(name, text, type) {
   const f = new File([text], name, { type });
@@ -402,4 +411,13 @@ addEventListener("storage", e => { if (e.key === KEY && e.newValue) { S = load()
 
 route();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
-if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js");
+
+/* ---------- updates: look for one on opening and on coming back, then reload when nothing is in progress ---------- */
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  const sw = navigator.serviceWorker, had = !!sw.controller;
+  sw.addEventListener("controllerchange", () => { if (had) { stale = true; refresh(); } });
+  sw.register("sw.js", { updateViaCache: "none" }).then(reg => {
+    const look = () => document.visibilityState === "visible" && reg.update().catch(() => { });
+    look(); document.addEventListener("visibilitychange", () => { look(); refresh(); });
+  }).catch(() => { });
+}

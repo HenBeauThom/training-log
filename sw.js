@@ -1,5 +1,5 @@
-/* Bump VERSION with every release: phones pick the new files up on their next launch. */
-const VERSION = "training-log-2";
+/* Bump VERSION with every release, together with APP_VERSION in app.js. Open apps then update themselves. */
+const VERSION = "training-log-3";
 const FILES = ["./", "index.html", "app.css", "core.js", "charts.js", "app.js", "manifest.webmanifest",
   "fonts/fraunces.woff2", "fonts/manrope.woff2", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 
@@ -10,8 +10,14 @@ self.addEventListener("install", e => e.waitUntil(
 
 self.addEventListener("activate", e => e.waitUntil(
   caches.keys()
-    .then(ks => Promise.all(ks.filter(k => k.startsWith("training-log-") && k !== VERSION).map(k => caches.delete(k))))
-    .then(() => self.clients.claim())));
+    .then(async ks => {
+      const old = ks.filter(k => k.startsWith("training-log-") && k !== VERSION);
+      await Promise.all(old.map(k => caches.delete(k)));
+      await self.clients.claim();
+      /* Versions 1 and 2 can't reload themselves, so do it for them. Later ones pick a safe moment (app.js). */
+      if (old.some(k => k === "training-log-1" || k === "training-log-2"))
+        for (const c of await self.clients.matchAll({ type: "window" })) c.navigate(c.url).catch(() => { });
+    })));
 
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
