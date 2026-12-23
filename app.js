@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = 4;                                        // keep in step with VERSION in sw.js
+const APP_VERSION = 5;                                        // keep in step with VERSION in sw.js
 const $ = (q, el = document) => el.querySelector(q);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const view = $("#view"), sheetEl = $("#sheet");
@@ -328,7 +328,7 @@ const plan = () => S.plan.find(q => q.id === R.a);
 const changed = p => { planChanged(p.id); commit(); render(); };
 const ACT = {
   hint() { S.set.hint = 1; commit(); render(); },
-  holiday() { S.set.oz = !S.set.oz; commit(); skin(); render(); if (S.set.oz) { scrollTo(0, 0); party(); toast("G'day! Holiday mode is on"); } else toast("Back to normal"); },
+  holiday() { S.set.oz = !S.set.oz; commit(); skin(); render(); if (S.set.oz) { scrollTo(0, 0); party(); setTimeout(run, 4500); toast("G'day! Holiday mode is on"); } else toast("Back to normal"); },
   wk(e) { cur = plus(cur, +e.dataset.v); render(); }, now() { cur = mondayOf(today()); render(); },
   done(e) { const s = touch(cur).s.find(q => q.id === e.dataset.v); s.done = !s.done; commit(); render(); },
   smenu(e) { sessionMenu(R.tab === "session" ? R.a : cur, e.dataset.v); },

@@ -124,3 +124,18 @@ dialog h2{margin:0 0 12px}
 .party span{position:absolute;top:-50px;font-size:34px;animation:fall 3s ease-in both}
 @keyframes fall{to{transform:translateY(calc(100vh + 100px)) rotate(200deg)}}
 @media(prefers-reduced-motion:reduce){.roo{animation:none;left:8%}.roo i{animation:none}.party{display:none}}
+.runner{position:fixed;z-index:7;left:0;bottom:calc(var(--bot) + 70px);pointer-events:none;font-size:46px;line-height:1;animation:run-left 6s linear both}
+#timer:not([hidden])~.runner{bottom:calc(var(--bot) + 136px)}
+.runner.right{animation-name:run-right}.runner b,.runner i{display:block;font-style:normal}.runner.right b{transform:scaleX(-1)}
+.hopper i{animation:leap .38s cubic-bezier(.3,0,.6,1) infinite alternate}
+.croc i{animation:waddle .3s ease-in-out infinite alternate}
+.koala i{animation:trot .2s ease-in-out infinite alternate}.runner svg{display:block;overflow:visible}
+.leg{transform-box:fill-box;transform-origin:50% 0;animation:leg .2s ease-in-out infinite alternate}.leg.b{animation-direction:alternate-reverse}
+@keyframes run-left{from{transform:translateX(100vw)}to{transform:translateX(-120px)}}
+@keyframes run-right{from{transform:translateX(-120px)}to{transform:translateX(100vw)}}
+@keyframes leap{from{transform:rotate(-6deg)}to{transform:translateY(-34px) rotate(8deg)}}
+@keyframes waddle{from{transform:rotate(-1.5deg)}to{transform:translateY(-2px) rotate(1.5deg)}}
+.jaw{transform-box:fill-box;transform-origin:100% 0;animation:snap .5s ease-in-out infinite alternate}
+@keyframes snap{from{transform:rotate(0)}to{transform:rotate(-16deg)}}
+@keyframes trot{to{transform:translateY(-3px)}}
+@keyframes leg{from{transform:rotate(28deg)}to{transform:rotate(-28deg)}}
