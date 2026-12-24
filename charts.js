@@ -9,7 +9,7 @@ function ticks(lo, hi, n, whole) {
   return out;
 }
 
-/* opt: {type: "line"|"bar", unit, label, tip(p)}. Time off is shaded on every chart. */
+/* opt: {type: "line"|"bar", unit, label, tip(p), span: days after the first that a bar covers, 6 if left out}. Time off is shaded on every chart. */
 function chart(box, pts, opt) {
   const W = box.clientWidth, H = 200, L = 38, R = 14, T = 28, B = 26;
   if (!W) return;
@@ -23,7 +23,7 @@ function chart(box, pts, opt) {
   const xs = pts.map(x);
   let g = ts.map(t => `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/><text x="${L - 7}" y="${y(t) + 4}" text-anchor="end">${kfmt(t)}</text>`).join("");
 
-  const end = p => bar ? plus(p.d, 6) : p.d, offs = offIn(pts[0].d, end(pts[pts.length - 1]));
+  const end = p => bar ? plus(p.d, opt.span == null ? 6 : opt.span) : p.d, offs = offIn(pts[0].d, end(pts[pts.length - 1]));
   const pos = d => L + 6 + (W - L - R - 12) * Math.max(0, Math.min(1, (+day(d) - t0) / (t1 - t0)));
   let bands = "", iconAt = -99;
   for (const f of offs) {

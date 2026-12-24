@@ -1,15 +1,18 @@
 # Training Log
 
 A gym and cardio tracker that installs to a phone's home screen and works offline.
-Plain HTML, CSS and JavaScript: no build step, no server, no accounts.
+Plain HTML, CSS and JavaScript: no build step and no server of its own. Signing in is optional; it syncs through Firebase.
 
 - `core.js`: data model and statistics
 - `charts.js`: SVG charts
 - `app.js`: screens and actions
 - `holiday.js`: holiday mode, the Australia theme (its colours are at the end of `app.css`)
+- `cloud.js`: accounts, syncing, the group and steps
+- `firestore.rules`: who can read what. Paste it into Firebase with the real emails in place of the examples; never commit those
+- `vendor/`: the Firebase library, 13.5.1
 - `sw.js`: offline cache. **Bump `VERSION` here and `APP_VERSION` in `app.js` with every release**, or phones keep the old files.
 
 Run it locally with `python3 -m http.server`, then open http://localhost:8000.
 Host it on any static site with HTTPS, such as GitHub Pages.
 
-Logs live in the browser's storage on the phone. Never commit a backup file: `*.json` is ignored.
+Logs live in the browser's storage on the phone, and in the person's account once they sign in. Never commit a backup file: `*.json` is ignored.

@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = 6;                                        // keep in step with VERSION in sw.js
+const APP_VERSION = 7;                                        // keep in step with VERSION in sw.js
 const $ = (q, el = document) => el.querySelector(q);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const view = $("#view"), sheetEl = $("#sheet");
@@ -64,7 +64,7 @@ function weekScreen() {
     ${cur !== now ? `<button class="btn sec" data-a="now">Back to this week</button>` : ""}
     ${DAYS.map((n, d) => {
       const date = plus(cur, d), here = w.s.filter(s => s.day === d);
-      return `<div class="dh${date === today() ? " now" : ""}"><h2>${n}</h2><span class="mut">${fmt(date)}</span>${offOn(date) ? `<button class="flag" data-a="off" data-v="${esc(offOn(date).id)}">${OFF[offOn(date).kind].join(" ")}</button>` : ""}</div>` + (here.length ? here.map(s =>
+      return `<div class="dh${date === today() ? " now" : ""}"><h2>${n}</h2><span class="mut">${fmt(date)}${S.steps[date] ? ", " + S.steps[date].toLocaleString() + " steps" : ""}</span>${offOn(date) ? `<button class="flag" data-a="off" data-v="${esc(offOn(date).id)}">${OFF[offOn(date).kind].join(" ")}</button>` : ""}</div>` + (here.length ? here.map(s =>
         `<div class="card sess"><a href="#session/${cur}/${s.id}"><h3>${esc(s.title)}</h3><span class="mut">${esc([describe(s), s.sub].filter(Boolean).join(" · "))}</span></a>
         <button class="ic" data-a="smenu" data-v="${s.id}" aria-label="Options for ${esc(s.title)}">⋯</button>
         <button class="tick" data-a="done" data-v="${s.id}" aria-pressed="${!!s.done}" aria-label="${esc(s.title)} done"><i></i></button></div>`).join("") : `<p class="rest">${oz() ? "Beach day 🏖️" : "Rest day"}</p>`);
@@ -249,8 +249,8 @@ const since = () => ui.range ? plus(today(), -ui.range) : "0000-01-01";
 const pct = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(round(v)) + "%";
 const chartCard = (id, title, help) => `<div class="card"><h3>${esc(title)}</h3>${help ? `<p class="mut">${esc(help)}</p>` : ""}<div class="chart" id="${id}"></div></div>`;
 function progressScreen() {
-  const top = `<h1>Progress</h1>${chips("seg", ["Overview", "Exercise", "Muscles", "Body"].map(s => [s, s]), ui.seg, true)}${chips("range", [[28, "4 wks"], [91, "3 mo"], [182, "6 mo"], [0, "All"]], ui.range, true)}`;
-  return top + { Overview: overview, Exercise: exerciseView, Muscles: muscleView, Body: bodyView }[ui.seg]();
+  const top = `<h1>Progress</h1>${chips("seg", ["Overview", "Exercise", "Muscles", "Body", "Group"].map(s => [s, s]), ui.seg, true)}${ui.seg === "Group" ? "" : chips("range", [[28, "4 wks"], [91, "3 mo"], [182, "6 mo"], [0, "All"]], ui.range, true)}`;
+  return top + { Overview: overview, Exercise: exerciseView, Muscles: muscleView, Body: bodyView, Group: groupView }[ui.seg]();
 }
 function overview() {
   const w = weekly(since()), full = typical(w);
@@ -295,7 +295,7 @@ function muscleView() {
 function bodyView() {
   const p = S.body.filter(b => b.d >= since()).map(b => ({ d: b.d, v: b.kg }));
   draw = () => chart($("#c1"), p, { unit: "kg", label: "Bodyweight" });
-  return `<div class="card"><h3>Log your weight</h3><div class="row" style="margin-top:8px"><input id="bd" type="date" aria-label="Date" value="${today()}" max="${today()}"><input id="bk" inputmode="decimal" placeholder="kg" aria-label="Weight in kg"></div><button class="btn" data-a="weigh">Save weight</button></div>
+  return stepsCard() + `<div class="card"><h3>Log your weight</h3><div class="row" style="margin-top:8px"><input id="bd" type="date" aria-label="Date" value="${today()}" max="${today()}"><input id="bk" inputmode="decimal" placeholder="kg" aria-label="Weight in kg"></div><button class="btn" data-a="weigh">Save weight</button></div>
     ${chartCard("c1", "Bodyweight, kg", "")}
     ${p.length ? `<div class="card list">${[...p].reverse().map(b => `<div class="li"><span class="grow">${fmt(b.d)}</span><span class="val">${b.v} kg</span><button class="ic" data-a="unweigh" data-v="${b.d}" aria-label="Delete ${fmt(b.d)}">×</button></div>`).join("")}</div>` : ""}`;
 }
@@ -324,8 +324,8 @@ function library() {
 /* ---------- MORE ---------- */
 function moreScreen() {
   const n = Object.keys(S.weeks).filter(k => S.weeks[k].s.some(started)).length;
-  return `<h1>More</h1><div class="card"><h3>Rest timer</h3><p class="mut">Starts when you tick a set.</p>${chips("rest", [[0, "Off"], [60, "1:00"], [90, "1:30"], [120, "2:00"], [180, "3:00"]], S.set.rest)}<p class="mut">Sound when it ends</p>${chips("sound", [[1, "On"], [0, "Off"]], S.set.sound ? 1 : 0)}</div>
-    <div class="card"><h3>Backup</h3><p class="mut">Your log, ${n} ${n === 1 ? "week" : "weeks"} so far, is stored only on this phone. Deleting the app deletes it, so save a copy now and then. ${S.backup ? "Last backup: " + fmt(S.backup) + "." : "No backup yet."}</p>
+  return `<h1>More</h1>${accountCard()}<div class="card"><h3>Rest timer</h3><p class="mut">Starts when you tick a set.</p>${chips("rest", [[0, "Off"], [60, "1:00"], [90, "1:30"], [120, "2:00"], [180, "3:00"]], S.set.rest)}<p class="mut">Sound when it ends</p>${chips("sound", [[1, "On"], [0, "Off"]], S.set.sound ? 1 : 0)}</div>
+    <div class="card"><h3>Backup</h3><p class="mut">Your log, ${n} ${n === 1 ? "week" : "weeks"} so far, ${C.uid ? "is kept on this phone and in your account. A file of your own is an optional extra." : "is stored only on this phone. Deleting the app deletes it, so save a copy now and then."} ${S.backup ? "Last backup: " + fmt(S.backup) + "." : "No backup yet."}</p>
     <button class="btn" data-a="export">Save a backup</button><button class="btn sec" data-a="csv">Export sets as a spreadsheet</button>
     <label class="btn sec" style="display:grid;place-items:center;cursor:pointer">Load a backup<input type="file" id="file" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px;min-height:0"></label></div>
     <p class="mut" style="text-align:center">Version ${APP_VERSION}. Updates install by themselves when you have signal.</p>`;
@@ -431,13 +431,14 @@ view.addEventListener("change", e => {
     let o = null; try { o = JSON.parse(x); } catch (_) { }
     t.value = "";
     if (!valid(o)) return toast("That file isn't a Training Log backup");
-    sure("Load this backup?", `It holds ${Object.keys(o.weeks).length} weeks and replaces everything in the app now.`, "Load it", () => { S = normal(o); virt = {}; commit(); skin(); render(); toast("Backup loaded"); });
+    sure("Load this backup?", `It holds ${Object.keys(o.weeks).length} weeks and replaces everything in the app now.`, "Load it", () => { const { stepKey, name } = S.set; S = normal(o); if (C.uid) Object.assign(S.set, { stepKey, name }); virt = {}; commit(); skin(); render(); toast("Backup loaded"); });
   });
 });
 addEventListener("storage", e => { if (e.key === KEY && e.newValue) { S = load(); index = null; virt = {}; skin(); render(); } });
 
 skin();
 route();
+cloudStart();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 
 /* ---------- updates: look for one on opening and on coming back, then reload when nothing is in progress ---------- */

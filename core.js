@@ -8,6 +8,7 @@
                                items: [{x, reps, sets: [{w, r, d: ticked}]}]}]}}
    S.body   [{d: date, kg}]
    S.off    [{id, from, to, kind: key of OFF, note}]  holidays, illness and so on; both dates included
+   S.steps  {date: count}
    A week is a copy of the plan, made when first edited, so changing one never alters another. */
 
 const KEY = "training-log.v1";
@@ -56,7 +57,7 @@ function starter() {
   }
   const s = (day, title, items) => ({ id: uid(), day, title, sub: "", kind: "gym", items: items.map(([x, sets, reps]) => ({ x: slug(x), sets, reps })) });
   return {
-    v: 1, ex, weeks: {}, body: [], off: [], set: { rest: 90, sound: true }, backup: "",
+    v: 1, ex, weeks: {}, body: [], off: [], steps: {}, set: { rest: 90, sound: true }, backup: "",
     plan: [
       s(0, "Push", [["Bench press", 4, "6–8"], ["Overhead press", 3, "8–12"], ["Flys", 3, "12–15"], ["Tricep extensions", 3, "12–15"]]),
       s(2, "Pull", [["Pull-ups", 3, "6–10"], ["Seated row", 3, "10–12"], ["Face pulls", 3, "15–20"], ["Hammer curls", 3, "10–12"]]),
@@ -86,12 +87,13 @@ function normal(o) {
   o.set = Object.assign({ rest: 90, sound: true }, o.set); o.backup = o.backup || "";
   const date = /^\d{4}-\d\d-\d\d$/;
   o.off = (Array.isArray(o.off) ? o.off : []).filter(f => f && date.test(f.from) && date.test(f.to) && f.from <= f.to && Object.hasOwn(OFF, f.kind));
+  o.steps = Object.fromEntries(Object.entries(o.steps || {}).filter(([d, n]) => date.test(d) && n > 0 && isFinite(n)));
   /* yoga used to be saved as "other" */
   for (const s of o.plan.concat(...Object.values(o.weeks).map(w => w.s))) if (s.kind === "other" && /yoga/i.test(s.title)) s.kind = "yoga";
   return o;
 }
 function save() {
-  index = null;
+  index = null; cloudSoon();
   try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { return false; }
 }
 

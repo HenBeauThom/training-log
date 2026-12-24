@@ -95,6 +95,9 @@ svg text{font:600 12px var(--sans);fill:var(--ink2)}svg .lab{fill:var(--ink);fon
 .empty{color:var(--ink2);padding:60px 10px;text-align:center}
 .hb{display:grid;grid-template-columns:92px 1fr 40px;gap:10px;align-items:center;min-height:36px;font-size:15px}.hb i{display:block;height:14px;background:var(--mark);border-radius:0 4px 4px 0;}
 
+.gr{margin-top:14px}.gr i{display:block;height:14px;background:var(--mark);border-radius:0 4px 4px 0;margin-top:5px}
+.code{background:var(--field);border-radius:12px;padding:12px;font-size:14px;overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}
+
 /* sheet and toast */
 dialog{border:0;padding:20px 16px calc(var(--bot) + 20px);margin:auto auto 0;width:100%;max-width:600px;max-height:88dvh;overflow:auto;border-radius:26px 26px 0 0;background:var(--card);color:var(--ink);overscroll-behavior:contain}
 dialog::backdrop{background:rgba(20,12,44,.5)}
