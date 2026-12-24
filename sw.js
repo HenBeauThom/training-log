@@ -1,8 +1,8 @@
 /* Bump VERSION with every release, together with APP_VERSION in app.js. Open apps then update themselves. */
-const VERSION = "training-log-8";
-const FILES = ["./", "index.html", "app.css", "catalog.js", "core.js", "charts.js", "holiday.js", "cloud.js", "app.js",
+const VERSION = "training-log-9";
+const FILES = ["./", "index.html", "app.css", "catalog.js", "core.js", "charts.js", "sloth.js", "cloud.js", "app.js",
   "vendor/firebase-app-compat.js", "vendor/firebase-auth-compat.js", "vendor/firebase-firestore-compat.js", "manifest.webmanifest",
-  "fonts/fraunces.woff2", "fonts/manrope.woff2", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
+  "fonts/fraunces.woff2", "fonts/manrope.woff2", "icons/sloth-180.png", "icons/sloth-192.png", "icons/sloth-512.png"];
 
 self.addEventListener("install", e => e.waitUntil(
   caches.open(VERSION)

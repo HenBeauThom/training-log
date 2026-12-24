@@ -1,4 +1,4 @@
-# Training Log
+# Sloth-fitness
 
 A gym and cardio tracker that installs to a phone's home screen and works offline.
 Plain HTML, CSS and JavaScript: no build step and no server of its own. Signing in is optional; it syncs through Firebase.
@@ -7,7 +7,7 @@ Plain HTML, CSS and JavaScript: no build step and no server of its own. Signing 
 - `core.js`: data model and statistics
 - `charts.js`: SVG charts
 - `app.js`: screens and actions
-- `holiday.js`: holiday mode, the Australia theme (its colours are at the end of `app.css`)
+- `sloth.js`: the sloth, its movements, and which one each exercise uses
 - `cloud.js`: accounts, syncing, the group and steps
 - `firestore.rules`: who can read what. Paste it into Firebase with the real emails in place of the examples; never commit those
 - `vendor/`: the Firebase library, 13.5.1

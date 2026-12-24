@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = 8;                                        // keep in step with VERSION in sw.js
+const APP_VERSION = 9;                                        // keep in step with VERSION in sw.js
 const $ = (q, el = document) => el.querySelector(q);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const view = $("#view"), sheetEl = $("#sheet");
@@ -57,17 +57,16 @@ function weekScreen() {
   const w = week(cur), done = w.s.filter(s => s.done).length, now = mondayOf(today());
   const install = !matchMedia("(display-mode: standalone)").matches && !navigator.standalone && !S.set.hint
     ? `<div class="card"><h3>Put this on your home screen</h3><p class="mut">iPhone: tap Share, then Add to Home Screen. Android: open the browser menu, then Install app. Open it from there before you add any data.</p><button class="chip" data-a="hint">Got it</button></div>` : "";
-  return install + `<section class="hero"><div class="row"><button class="ic" data-a="wk" data-v="-7" aria-label="Previous week">‹</button><div class="range">${fmt(cur)} to ${fmt(plus(cur, 6))}</div><button class="ic" data-a="wk" data-v="7" aria-label="Next week">›</button></div>
+  return `<div class="brand"><img src="icons/sloth-192.png" alt="" width="46" height="46"><h1>Sloth-fitness</h1></div>` + install + `<section class="hero"><div class="row"><button class="ic" data-a="wk" data-v="-7" aria-label="Previous week">‹</button><div class="range">${fmt(cur)} to ${fmt(plus(cur, 6))}</div><button class="ic" data-a="wk" data-v="7" aria-label="Next week">›</button></div>
     <div class="row" style="align-items:baseline;margin-top:10px"><span class="big">${done}</span><span class="of">of ${w.s.length} sessions done</span></div>
-    <div class="dots" aria-hidden="true">${w.s.map((s, i) => `<i class="${i < done ? "on" : ""}"></i>`).join("")}</div>${oz() ? OZ_SCENE : ""}</section>
-    <button class="btn sec oz-btn" data-a="holiday">${oz() ? "Back to normal mode" : "🦘 Activate holiday mode"}</button>
+    <div class="dots" aria-hidden="true">${w.s.map((s, i) => `<i class="${i < done ? "on" : ""}"></i>`).join("")}</div></section>
     ${cur !== now ? `<button class="btn sec" data-a="now">Back to this week</button>` : ""}
     ${DAYS.map((n, d) => {
       const date = plus(cur, d), here = w.s.filter(s => s.day === d);
       return `<div class="dh${date === today() ? " now" : ""}"><h2>${n}</h2><span class="mut">${fmt(date)}${S.steps[date] ? ", " + S.steps[date].toLocaleString() + " steps" : ""}</span>${offOn(date) ? `<button class="flag" data-a="off" data-v="${esc(offOn(date).id)}">${OFF[offOn(date).kind].join(" ")}</button>` : ""}</div>` + (here.length ? here.map(s =>
         `<div class="card sess"><a href="#session/${cur}/${s.id}"><h3>${esc(s.title)}</h3><span class="mut">${esc([describe(s), s.sub].filter(Boolean).join(" · "))}</span></a>
         <button class="ic" data-a="smenu" data-v="${s.id}" aria-label="Options for ${esc(s.title)}">⋯</button>
-        <button class="tick" data-a="done" data-v="${s.id}" aria-pressed="${!!s.done}" aria-label="${esc(s.title)} done"><i></i></button></div>`).join("") : `<p class="rest">${oz() ? "Beach day 🏖️" : "Rest day"}</p>`);
+        <button class="tick" data-a="done" data-v="${s.id}" aria-pressed="${!!s.done}" aria-label="${esc(s.title)} done"><i></i></button></div>`).join("") : `<p class="rest">Rest day</p>`);
     }).join("")}
     <button class="btn sec" style="margin-top:24px;background:var(--card)" data-a="addsess">Add a session this week</button>
     <button class="btn sec" style="background:var(--card)" data-a="off">Flag holiday, illness or injury</button>`;
@@ -145,7 +144,7 @@ function sessionScreen() {
   if (s.kind !== "gym") return head + `<div class="card"><div class="row"><label class="f grow">Distance, km<input data-n="km" inputmode="decimal" value="${esc(s.km)}"></label><label class="f grow">Time, minutes<input data-n="min" inputmode="decimal" value="${esc(s.min)}"></label></div><p id="pace" class="mut">${pace(s)}</p>${note}</div>` + fin;
   return head + s.items.map((it, i) => {
     const last = lastTime(it.x, date, s.id), bw = (S.ex[it.x] || {}).bw;
-    return `<section class="card ex" data-i="${i}"><div class="row"><div class="grow"><h3>${esc(exName(it.x))}</h3><p class="last">${it.reps ? "Aim for " + esc(it.reps) + " reps" : "No rep target"}${last ? `<br>Last time, ${fmt(last.d)}: <b>${short(last.sets)}</b>` : ""}</p></div>
+    return `<section class="card ex" data-i="${i}"><div class="row"><button data-a="xmenu" tabindex="-1" aria-hidden="true">${slo(it.x)}</button><div class="grow"><h3>${esc(exName(it.x))}</h3><p class="last">${it.reps ? "Aim for " + esc(it.reps) + " reps" : "No rep target"}${last ? `<br>Last time, ${fmt(last.d)}: <b>${short(last.sets)}</b>` : ""}</p></div>
       <button class="ic" data-a="xmenu" aria-label="Change ${esc(exName(it.x))}">⋯</button></div>
       ${it.sets.map((t, j) => {
         const q = last && (last.sets[j] || last.sets[last.sets.length - 1]);
@@ -161,7 +160,7 @@ const pace = s => num(s.km) && num(s.min) ? (p => `${Math.floor(p / 60)}:${Strin
 function exerciseMenu(s, i) {
   const it = s.items[i];
   const done = fn => () => { touch(R.a); fn(); s.custom = true; commit(); shut(); render(); };
-  sheet(`<h2>${esc(exName(it.x))}</h2><label class="f">Rep target<input id="reps" value="${esc(it.reps)}" placeholder="8–12"></label>
+  sheet(`<h2>${esc(exName(it.x))}</h2>${slo(it.x, "big-slo")}<label class="f">Rep target<input id="reps" value="${esc(it.reps)}" placeholder="8–12"></label>
     <button class="btn" data-a="ok">Save target</button>
     <button class="btn sec" data-a="swap">Swap for another exercise</button>
     <div class="row"><button class="btn sec" data-a="up" ${i ? "" : "disabled"}>Move up</button><button class="btn sec" data-a="down" ${i < s.items.length - 1 ? "" : "disabled"}>Move down</button></div>
@@ -210,7 +209,7 @@ function picker(title, cb, { many, m = "", have = [] } = {}) {
   });
   const li = x => {
     const h = history(x).slice(-1)[0], best = h && h.sets.reduce((a, b) => num(b.w) > num(a.w) || (num(b.w) === num(a.w) && num(b.r) > num(a.r)) ? b : a);
-    return `<button class="li" data-a="pick" data-v="${esc(x)}"${many ? ` aria-pressed="${sel.includes(x)}"` : ""}><span class="grow"><b>${esc(all[x].n)}</b><small>${esc([all[x].m, EQUIP[equip(x)], have.includes(x) ? "already here" : ""].filter(Boolean).join(" · "))}</small></span>${best ? `<span class="val">${num(best.w) ? num(best.w) + " kg × " + num(best.r) : num(best.r) + " reps"}<small>${fmt(h.d)}</small></span>` : ""}</button>`;
+    return `<button class="li" data-a="pick" data-v="${esc(x)}"${many ? ` aria-pressed="${sel.includes(x)}"` : ""}>${slo(x, "", true)}<span class="grow"><b>${esc(all[x].n)}</b><small>${esc([all[x].m, EQUIP[equip(x)], have.includes(x) ? "already here" : ""].filter(Boolean).join(" · "))}</small></span>${best ? `<span class="val">${num(best.w) ? num(best.w) + " kg × " + num(best.r) : num(best.r) + " reps"}<small>${fmt(h.d)}</small></span>` : ""}</button>`;
   };
   const list = () => {
     const typed = $("#find").value.trim(), words = typed.toLowerCase().split(/[\s-]+/).filter(Boolean), fm = $("#pm").value, fq = $("#pq").value;
@@ -251,7 +250,7 @@ function tick() {
   const t = $("#timer"), left = Math.ceil((endAt - Date.now()) / 1000);
   if (left <= 0) {
     clearInterval(tickId); t.hidden = true;
-    if (left > -5) { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); beep(); toast(oz() ? "Smoko's over, mate. Next set." : "Rest over. Next set."); }
+    if (left > -5) { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); beep(); toast("Rest over. Next set."); }
     return;
   }
   if (t.hidden) t.innerHTML = `<b></b><button data-a="more">+30 s</button><button data-a="skip">Skip</button>`;
@@ -313,7 +312,7 @@ function exerciseView() {
   const best = p.reduce((a, b) => b.v >= a.v ? b : a, { v: 0 }), last = p[p.length - 1];
   draw = () => chart($("#c1"), p, { unit: M.u, label: exName(x) + ", " + M.n, tip: q => `${fmt(q.d)}: ${round(q.v, 1).toLocaleString()} ${M.u}` });
   return `<select data-c="x" aria-label="Exercise">${xs.map(q => `<option value="${esc(q)}"${q === x ? " selected" : ""}>${esc(S.ex[q].n)}</option>`).join("")}</select><div style="height:12px"></div>
-    <div class="card">${chips("metric", ms.map(m => [m, x && S.ex[x].bw && m === "top" ? "Added weight" : METRICS[m].n]), ui.m, true)}<p class="mut">${M.help}</p><div class="chart" id="c1"></div></div>
+    <div class="card">${slo(x, "big-slo")}${chips("metric", ms.map(m => [m, x && S.ex[x].bw && m === "top" ? "Added weight" : METRICS[m].n]), ui.m, true)}<p class="mut">${M.help}</p><div class="chart" id="c1"></div></div>
     ${p.length ? `<div class="tiles"><div class="tile"><span class="big">${round(best.v, 1).toLocaleString()}</span><small>best ${M.u}, ${fmt(best.d)}</small></div><div class="tile"><span class="big">${round(last.v, 1).toLocaleString()}</span><small>latest ${M.u}, ${fmt(last.d)}</small></div><div class="tile"><span class="big">${hist.length}</span><small>sessions</small></div></div>` : ""}
     <h2>Every session</h2><div class="card list">${hist.map(h => `<a class="li" href="#session/${h.k}/${h.sid}"><span class="grow"><b>${fmt(h.d)}</b><small>${showSets(x, h.sets)}</small></span><span class="val">${round(M.f(h), 1).toLocaleString()} <small style="display:inline">${M.u}</small></span></a>`).join("") || `<p class="mut" style="padding:12px 0">None in this period.</p>`}</div>`;
 }
@@ -387,7 +386,6 @@ const changed = p => { planChanged(p.id); commit(); render(); };
 const ACT = {
   hint() { S.set.hint = 1; commit(); render(); },
   off(e) { timeOff(e.dataset.v || ""); },
-  holiday() { S.set.oz = !S.set.oz; commit(); skin(); render(); if (S.set.oz) { scrollTo(0, 0); party(); setTimeout(run, 4500); toast("G'day! Holiday mode is on"); } else toast("Back to normal"); },
   wk(e) { cur = plus(cur, +e.dataset.v); render(); }, now() { cur = mondayOf(today()); render(); },
   done(e) { const s = touch(cur).s.find(q => q.id === e.dataset.v); s.done = !s.done; commit(); render(); },
   smenu(e) { sessionMenu(R.tab === "session" ? R.a : cur, e.dataset.v); },
@@ -404,7 +402,7 @@ const ACT = {
       t.d = true; unlockAudio(); rest(S.set.rest);
     }
     commit(); render();
-    if (t.d && isBest(it.x, t, R.a, s.id, plus(R.a, s.day))) toast((oz() ? "Ripper! " : "") + "New best on " + exName(it.x));
+    if (t.d && isBest(it.x, t, R.a, s.id, plus(R.a, s.day))) toast("New best on " + exName(it.x));
   },
   addset(e) { const it = found().items[at(e)], l = it.sets[it.sets.length - 1]; touch(R.a); it.sets.push({ w: l ? l.w : "", r: "", d: false }); commit(); render(); },
   cutset(e) { touch(R.a); found().items[at(e)].sets.pop(); commit(); render(); },
@@ -418,7 +416,7 @@ const ACT = {
       s.custom = false; changed(p || S.plan[S.plan.length - 1]); toast("Plan updated");
     });
   },
-  finish() { const s = found(); touch(R.a); s.done = !s.done; commit(); if (s.done) { $("#timer").hidden = true; clearInterval(tickId); location.hash = "week"; toast(oz() ? "Good on ya! " + s.title + " done 🦘" : s.title + " done"); } else render(); },
+  finish() { const s = found(); touch(R.a); s.done = !s.done; commit(); if (s.done) { $("#timer").hidden = true; clearInterval(tickId); location.hash = "week"; toast(s.title + " done"); } else render(); },
   /* progress */
   seg(e) { ui.seg = e.dataset.v; render(); }, range(e) { ui.range = +e.dataset.v; render(); }, metric(e) { ui.m = e.dataset.v; render(); },
   openx(e) { ui.seg = "Exercise"; ui.x = e.dataset.v; ui.m = ""; render(); scrollTo(0, 0); },
@@ -464,13 +462,12 @@ view.addEventListener("change", e => {
   if (t.id === "file" && t.files[0]) t.files[0].text().then(x => {
     let o = null; try { o = JSON.parse(x); } catch (_) { }
     t.value = "";
-    if (!valid(o)) return toast("That file isn't a Training Log backup");
-    sure("Load this backup?", `It holds ${Object.keys(o.weeks).length} weeks and replaces everything in the app now.`, "Load it", () => { const { stepKey, name } = S.set; S = normal(o); if (C.uid) Object.assign(S.set, { stepKey, name }); virt = {}; commit(); skin(); render(); toast("Backup loaded"); });
+    if (!valid(o)) return toast("That file isn't a backup from this app");
+    sure("Load this backup?", `It holds ${Object.keys(o.weeks).length} weeks and replaces everything in the app now.`, "Load it", () => { const { stepKey, name } = S.set; S = normal(o); if (C.uid) Object.assign(S.set, { stepKey, name }); virt = {}; commit(); render(); toast("Backup loaded"); });
   });
 });
-addEventListener("storage", e => { if (e.key === KEY && e.newValue) { S = load(); index = null; virt = {}; skin(); render(); } });
+addEventListener("storage", e => { if (e.key === KEY && e.newValue) { S = load(); index = null; virt = {}; render(); } });
 
-skin();
 route();
 cloudStart();
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();

@@ -40,7 +40,7 @@ function put(o, id, j) {
 }
 const blankLog = () => { const o = starter(); if (S.set.hint) o.set.hint = 1; return o; };
 const untouched = o => !o.body.length && !Object.keys(o.steps).length && !Object.values(o.weeks).some(w => w.s.some(started));
-function swapLog(o) { S = normal(o); virt = {}; save(); skin(); render(); }
+function swapLog(o) { S = normal(o); virt = {}; save(); render(); }
 
 /* called by save() in core.js */
 function cloudSoon() { clearTimeout(soon); soon = setTimeout(cloudNow, 700); }
@@ -74,7 +74,7 @@ function reconcile() {
     if (busy()) later = setTimeout(reconcile, 1500);                             // never swap things under someone's fingers
     else {
       for (const [id, j] of incoming) { put(S, id, j); C.base[id] = j; delete C.mt[id]; }
-      S = normal(S); virt = {}; save(); seen = parts(); skin(); render();
+      S = normal(S); virt = {}; save(); seen = parts(); render();
     }
   }
   if (merged) { save(); if (!busy()) render(); }
