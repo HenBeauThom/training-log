@@ -95,7 +95,10 @@ svg text{font:600 12px var(--sans);fill:var(--ink2)}svg .lab{fill:var(--ink);fon
 .empty{color:var(--ink2);padding:60px 10px;text-align:center}
 .hb{display:grid;grid-template-columns:92px 1fr 40px;gap:10px;align-items:center;min-height:36px;font-size:15px}.hb i{display:block;height:14px;background:var(--mark);border-radius:0 4px 4px 0;}
 
-.gr{margin-top:14px}.gr i{display:block;height:14px;background:var(--mark);border-radius:0 4px 4px 0;margin-top:5px}
+.gr{margin-top:14px}.track{position:relative;height:50px;margin-top:2px}.track i{position:absolute;left:0;top:18px;height:14px;width:calc((100% - 50px)*var(--p) + 25px);background:var(--mark);border-radius:4px 0 0 4px}
+.track .head-pic{position:absolute;top:0;left:calc((100% - 50px)*var(--p));width:50px;height:50px}
+.head-pic{display:block;flex:none;width:42px;height:42px;border-radius:50%;background:var(--soft);border:2px solid var(--mark)}
+.heads{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;justify-items:center;margin:14px 0}.heads button{border-radius:50%}.heads .head-pic{width:88px;height:88px;border-color:transparent}.heads [aria-pressed=true] .head-pic{border:4px solid var(--mark)}
 .code{background:var(--field);border-radius:12px;padding:12px;font-size:14px;overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}
 
 /* sheet and toast */

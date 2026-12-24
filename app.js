@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = 9;                                        // keep in step with VERSION in sw.js
+const APP_VERSION = 10;                                        // keep in step with VERSION in sw.js
 const $ = (q, el = document) => el.querySelector(q);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const view = $("#view"), sheetEl = $("#sheet");
@@ -384,6 +384,7 @@ const at = e => +e.closest("[data-i]").dataset.i;
 const plan = () => S.plan.find(q => q.id === R.a);
 const changed = p => { planChanged(p.id); commit(); render(); };
 const ACT = {
+  heads: headSheet,
   hint() { S.set.hint = 1; commit(); render(); },
   off(e) { timeOff(e.dataset.v || ""); },
   wk(e) { cur = plus(cur, +e.dataset.v); render(); }, now() { cur = mondayOf(today()); render(); },
@@ -463,7 +464,7 @@ view.addEventListener("change", e => {
     let o = null; try { o = JSON.parse(x); } catch (_) { }
     t.value = "";
     if (!valid(o)) return toast("That file isn't a backup from this app");
-    sure("Load this backup?", `It holds ${Object.keys(o.weeks).length} weeks and replaces everything in the app now.`, "Load it", () => { const { stepKey, name } = S.set; S = normal(o); if (C.uid) Object.assign(S.set, { stepKey, name }); virt = {}; commit(); render(); toast("Backup loaded"); });
+    sure("Load this backup?", `It holds ${Object.keys(o.weeks).length} weeks and replaces everything in the app now.`, "Load it", () => { const { stepKey, name, face } = S.set; S = normal(o); if (C.uid) Object.assign(S.set, { stepKey, name, face }); virt = {}; commit(); render(); toast("Backup loaded"); });
   });
 });
 addEventListener("storage", e => { if (e.key === KEY && e.newValue) { S = load(); index = null; virt = {}; render(); } });

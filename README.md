@@ -8,6 +8,7 @@ Plain HTML, CSS and JavaScript: no build step and no server of its own. Signing 
 - `charts.js`: SVG charts
 - `app.js`: screens and actions
 - `sloth.js`: the sloth, its movements, and which one each exercise uses
+- `heads.js`: the cartoon heads people pick for the group
 - `cloud.js`: accounts, syncing, the group and steps
 - `firestore.rules`: who can read what. Paste it into Firebase with the real emails in place of the examples; never commit those
 - `vendor/`: the Firebase library, 13.5.1

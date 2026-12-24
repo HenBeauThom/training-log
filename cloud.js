@@ -191,6 +191,7 @@ const weekSteps = k => DAYS.reduce((t, _, i) => t + (S.steps[plus(k, i)] || 0), 
 function tellGroup() {
   const now = mondayOf(today()), weeks = {};
   for (let i = 0, k = now; i < 4; i++, k = plus(k, -7)) { const w = week(k); weeks[k] = { done: w.s.filter(s => s.done).length, of: w.s.length, steps: weekSteps(k) }; }
+  if (S.set.face) weeks.face = headOf(S.set.face);             // in here because the published rules allow no other field
   const b = { name: (S.set.name || "").slice(0, 30), weeks, bests: newBests(plus(now, -7)) }, j = JSON.stringify(b), who = me.uid;
   if (j === C.board) return;
   const was = C.board; C.board = j;
@@ -199,11 +200,11 @@ function tellGroup() {
 function groupView() {
   if (!C.uid) return `<div class="card"><h3>See how your group is doing</h3><p class="mut">Sign in to compare sessions, steps and new bests. Your weights, notes, bodyweight and time off stay private, apart from the sets that are new bests.</p><button class="btn" data-a="signin">Sign in</button></div>`;
   const k = ui.gw ? plus(mondayOf(today()), -7) : mondayOf(today()), by = ui.by || "done";
-  const rows = Object.keys(crew).map(u => ({ u, n: String(crew[u].name || "No name yet"), w: (crew[u].weeks || {})[k] || {}, b: Array.isArray(crew[u].bests) ? crew[u].bests : [] })).sort((a, b) => num(b.w[by]) - num(a.w[by]) || a.n.localeCompare(b.n));
-  const top = Math.max(1, ...rows.map(r => num(r.w[by]))), bests = rows.flatMap(r => r.b.map(b => ({ n: r.n, b }))).filter(x => /^\d{4}-\d\d-\d\d$/.test(x.b.d)).sort((a, b) => a.b.d < b.b.d ? 1 : -1).slice(0, 15);
+  const rows = Object.keys(crew).map(u => ({ u, n: String(crew[u].name || "No name yet"), w: (crew[u].weeks || {})[k] || {}, f: (crew[u].weeks || {}).face, b: Array.isArray(crew[u].bests) ? crew[u].bests : [] })).sort((a, b) => num(b.w[by]) - num(a.w[by]) || a.n.localeCompare(b.n));
+  const top = Math.max(1, ...rows.map(r => num(r.w[by]))), bests = rows.flatMap(r => r.b.map(b => ({ n: r.n, f: r.f, b }))).filter(x => /^\d{4}-\d\d-\d\d$/.test(x.b.d)).sort((a, b) => a.b.d < b.b.d ? 1 : -1).slice(0, 15);
   return chips("gw", [[0, "This week"], [1, "Last week"]], ui.gw ? 1 : 0, true) + `<div class="card">${chips("by", [["done", "Sessions"], ["steps", "Steps"]], by, true)}
-    ${rows.map(r => `<div class="gr"><div class="row"><b class="grow">${esc(r.n)}${r.u === C.uid ? ` <span class="mut">you</span>` : ""}</b><span class="val">${by === "done" ? num(r.w.done) + " of " + num(r.w.of) : num(r.w.steps).toLocaleString()}</span></div><i style="width:${num(r.w[by]) / top * 100}%"></i></div>`).join("") || `<p class="mut">Loading. This needs signal.</p>`}</div>
-    <h2>New bests</h2><div class="card list">${bests.map(({ n, b }) => `<div class="li"><span class="grow"><b>${esc(b.n)}</b><small>${esc(n)}, ${fmt(b.d)}</small></span><span class="val">${esc(b.s)}</span></div>`).join("") || `<p class="mut" style="padding:12px 0">None in the last two weeks.</p>`}</div>`;
+    ${rows.map(r => `<div class="gr"><div class="row"><b class="grow">${esc(r.n)}${r.u === C.uid ? ` <span class="mut">you</span>` : ""}</b><span class="val">${by === "done" ? num(r.w.done) + " of " + num(r.w.of) : num(r.w.steps).toLocaleString()}</span></div><div class="track" style="--p:${Math.min(1, num(r.w[by]) / top)}"><i></i>${headPic(r.f)}</div></div>`).join("") || `<p class="mut">Loading. This needs signal.</p>`}${S.set.face ? "" : `<button class="btn sec" data-a="heads">Choose your head</button>`}</div>
+    <h2>New bests</h2><div class="card list">${bests.map(({ n, f, b }) => `<div class="li">${headPic(f)}<span class="grow"><b>${esc(b.n)}</b><small>${esc(n)}, ${fmt(b.d)}</small></span><span class="val">${esc(b.s)}</span></div>`).join("") || `<p class="mut" style="padding:12px 0">None in the last two weeks.</p>`}</div>`;
 }
 
 /* ---------- steps from the iPhone Shortcut ---------- */
@@ -262,7 +263,7 @@ function accountCard() {
   setTimeout(status);
   return `<div class="card"><h3>Account</h3><p class="mut">${esc(me ? me.email : "")}</p><p id="sync">${esc(syncText())}</p>
     ${trouble === "denied" || (me && !C.uid) ? `<button class="btn" data-a="retry">Try again</button>` : ""}${me ? "" : `<button class="btn" data-a="signin">Sign in</button>`}
-    ${C.uid && me ? `<label class="f">Name your group sees<input id="gname" maxlength="30" value="${esc(S.set.name || "")}"></label>` : ""}
+    ${C.uid && me ? `<label class="f">Name your group sees<input id="gname" maxlength="30" value="${esc(S.set.name || "")}"></label><div class="row">${headPic(S.set.face)}<button class="btn sec" style="margin:0" data-a="heads">${S.set.face ? "Change your head" : "Choose your head"}</button></div>` : ""}
     ${me ? `<button class="btn sec" data-a="signout">Sign out</button>` : ""}</div>
     ${C.uid && me ? `<div class="card"><h3>Steps from your iPhone</h3><p class="mut">A Shortcut on your phone can send your steps here each day.</p><button class="btn sec" data-a="${S.set.stepKey ? "steplink" : "stepkey"}">${S.set.stepKey ? "Show my steps link" : "Get my steps link"}</button></div>` : ""}`;
 }
