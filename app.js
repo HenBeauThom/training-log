@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = 7;                                        // keep in step with VERSION in sw.js
+const APP_VERSION = 8;                                        // keep in step with VERSION in sw.js
 const $ = (q, el = document) => el.querySelector(q);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const view = $("#view"), sheetEl = $("#sheet");
@@ -170,30 +170,64 @@ function exerciseMenu(s, i) {
     swap: () => picker("Swap " + exName(it.x) + " for", x => done(() => {
       if (it.sets.some(t => t.w !== "" || t.r !== "")) s.items.splice(i + 1, 0, blankItem({ x, sets: it.sets.length, reps: it.reps }));   // keep what's logged
       else s.items[i] = blankItem({ x, sets: it.sets.length, reps: it.reps });
-    })()),
+    })(), { m: (S.ex[it.x] || {}).m, have: s.items.map(t => t.x) }),
     up: done(() => move(s.items, i, -1)), down: done(() => move(s.items, i, 1)),
     see() { ui.seg = "Exercise"; ui.x = it.x; ui.m = ""; location.hash = "progress"; },
     del() { const go = done(() => s.items.splice(i, 1)); it.sets.some(counts) ? sure("Remove " + exName(it.x) + "?", "The sets you logged for it today will be deleted.", "Remove", go) : go(); }
   });
 }
 
-/* Search the library, or type a new name to create it. */
-function picker(title, cb) {
-  sheet(`<h2>${esc(title)}</h2><input id="find" type="search" placeholder="Search or type a new exercise" aria-label="Search exercises" autocomplete="off"><div id="hits" style="min-height:50dvh"></div>`, {
-    pick(e) { shut(); cb(e.dataset.v); },
-    make(e) { editExercise("", $("#find").value.trim(), cb); }
-  });
-  const list = () => {
-    const q = $("#find").value.trim().toLowerCase(), all = Object.keys(S.ex).filter(x => !S.ex[x].off && (S.ex[x].n + " " + S.ex[x].m).toLowerCase().includes(q)).sort((a, b) => S.ex[a].n.localeCompare(S.ex[b].n));
-    const li = x => `<button class="li" data-a="pick" data-v="${esc(x)}"><span class="grow"><b>${esc(S.ex[x].n)}</b>${history(x).length ? `<small>Last done ${fmt(history(x).slice(-1)[0].d)}</small>` : ""}</span></button>`;
-    const make = (q && !all.some(x => S.ex[x].n.toLowerCase() === q) ? `<button class="btn" data-a="make">Create “${esc($("#find").value.trim())}”</button>` : "");
-    $("#hits").innerHTML = MUSCLES.map(m => { const h = all.filter(x => S.ex[x].m === m); return h.length ? `<h3 style="margin-top:18px">${m}</h3>${h.map(li).join("")}` : ""; }).join("") + make;
-  };
-  $("#find").oninput = list; list();
+/* Choose from the person's own exercises and the built-in ones, or type a new name to create one.
+   With many, several can be ticked and cb gets a list of ids; without, one tap chooses. */
+const equip = x => (S.ex[x] && S.ex[x].q) || (CATALOG[x] || {}).q || (S.ex[x] && S.ex[x].bw ? "w" : "");
+function choices() {
+  const names = new Set(Object.values(S.ex).map(e => e.n.toLowerCase())), all = {};
+  for (const x in S.ex) if (!S.ex[x].off) all[x] = S.ex[x];
+  for (const x in CATALOG) if (!S.ex[x] && !names.has(CATALOG[x].n.toLowerCase())) all[x] = CATALOG[x];
+  return all;
 }
-function editExercise(x, name, cb) {
-  const e = S.ex[x] || { n: name, m: "Other", bw: false };
+const own = x => { if (!S.ex[x]) S.ex[x] = clone(CATALOG[x]); return x; };
+function picker(title, cb, { many, m = "", have = [] } = {}) {
+  const all = choices(), order = Object.keys(all).sort((a, b) => all[a].n.localeCompare(all[b].n)), sel = [];
+  const recent = order.filter(x => history(x).length).sort((a, b) => history(a).slice(-1)[0].d < history(b).slice(-1)[0].d ? 1 : -1).slice(0, 8);
+  const opt = (v, t, on) => `<option value="${v}"${v === on ? " selected" : ""}>${t}</option>`;
+  sheet(`<div class="pk"><div class="row"><h2 class="grow">${esc(title)}</h2><button class="ic" data-a="no" aria-label="Close">×</button></div>
+    <input id="find" type="search" placeholder="Search or type a new one" aria-label="Search exercises" autocomplete="off" enterkeyhint="search">
+    <div class="row"><select id="pm" aria-label="Body part">${opt("", "Any body part", m)}${MUSCLES.map(v => opt(v, v, m)).join("")}</select><select id="pq" aria-label="Equipment">${opt("", "Any equipment", "")}${Object.entries(EQUIP).map(([v, t]) => opt(v, t, "")).join("")}</select></div></div>
+    <div id="hits" style="min-height:50dvh"></div>${many ? `<div class="pf" hidden><button class="btn" data-a="add"></button></div>` : ""}`, {
+    no: shut,
+    pick(b) {
+      const x = b.dataset.v;
+      if (!many) { shut(); return cb(own(x)); }
+      const i = sel.indexOf(x); i < 0 ? sel.push(x) : sel.splice(i, 1);
+      $("#find").blur();                                       // puts the keyboard away so the Add button shows
+      for (const el of sheetEl.querySelectorAll(".li")) if (el.dataset.v === x) el.setAttribute("aria-pressed", i < 0);
+      $(".pf").hidden = !sel.length; $(".pf .btn").textContent = sel.length === 1 ? "Add 1 exercise" : `Add ${sel.length} exercises`;
+    },
+    add() { shut(); cb(sel.map(own)); },
+    make() { editExercise("", $("#find").value.trim(), id => cb(many ? sel.map(own).concat(id) : id), $("#pm").value); },
+    clear() { $("#pm").value = $("#pq").value = ""; list(); }
+  });
+  const li = x => {
+    const h = history(x).slice(-1)[0], best = h && h.sets.reduce((a, b) => num(b.w) > num(a.w) || (num(b.w) === num(a.w) && num(b.r) > num(a.r)) ? b : a);
+    return `<button class="li" data-a="pick" data-v="${esc(x)}"${many ? ` aria-pressed="${sel.includes(x)}"` : ""}><span class="grow"><b>${esc(all[x].n)}</b><small>${esc([all[x].m, EQUIP[equip(x)], have.includes(x) ? "already here" : ""].filter(Boolean).join(" · "))}</small></span>${best ? `<span class="val">${num(best.w) ? num(best.w) + " kg × " + num(best.r) : num(best.r) + " reps"}<small>${fmt(h.d)}</small></span>` : ""}</button>`;
+  };
+  const list = () => {
+    const typed = $("#find").value.trim(), words = typed.toLowerCase().split(/[\s-]+/).filter(Boolean), fm = $("#pm").value, fq = $("#pq").value;
+    const hits = order.filter(x => (!fm || all[x].m === fm) && (!fq || equip(x) === fq) && words.every(w => `${all[x].n} ${all[x].m} ${EQUIP[equip(x)] || ""}`.toLowerCase().includes(w)));
+    let html = "", letter = "";
+    if (!typed && !fm && !fq && recent.length) html = `<h3>Recent</h3>${recent.map(li).join("")}`;
+    for (const x of hits) { const c = all[x].n[0].toUpperCase(); if (!typed && c !== letter) html += `<h3>${esc(letter = c)}</h3>`; html += li(x); }
+    if (!hits.length) html = `<p class="mut" style="margin-top:16px">Nothing matches.</p>${fm || fq ? `<button class="btn sec" data-a="clear">Look in all exercises</button>` : ""}`;
+    if (typed && !order.some(x => all[x].n.toLowerCase() === typed.toLowerCase())) html += `<button class="btn${hits.length ? " sec" : ""}" data-a="make">Create “${esc(typed)}”</button>`;
+    $("#hits").innerHTML = html; sheetEl.scrollTop = 0;
+  };
+  $("#find").oninput = $("#pm").onchange = $("#pq").onchange = list; $("#find").onfocus = e => e.target.select(); list();
+}
+function editExercise(x, name, cb, m) {
+  const e = S.ex[x] || { n: name, m: m || "Other", bw: false }, q = equip(x);
   sheet(`<h2>${x ? "Edit exercise" : "New exercise"}</h2><label class="f">Name<input id="en" value="${esc(e.n)}"></label><label class="f">Main muscle<select id="em">${MUSCLES.map(m => `<option${m === e.m ? " selected" : ""}>${m}</option>`).join("")}</select></label>
+    <label class="f">Equipment<select id="eq"><option value="">Not set</option>${Object.entries(EQUIP).map(([v, t]) => `<option value="${v}"${v === q ? " selected" : ""}>${t}</option>`).join("")}</select></label>
     <label class="f">Weight<select id="eb"><option value="">Weight lifted</option><option value="1"${e.bw ? " selected" : ""}>Bodyweight, plus any added weight</option></select></label>
     <button class="btn" data-a="ok">Save</button>${x ? `<button class="btn bad" data-a="off">Hide from the list</button>` : ""}`, {
     ok() {
@@ -201,7 +235,7 @@ function editExercise(x, name, cb) {
       const clash = Object.keys(S.ex).find(q => q !== x && S.ex[q].n.toLowerCase() === n.toLowerCase());
       if (clash && !S.ex[clash].off) return toast("You already have an exercise with that name");
       const id = x || clash || (slug(n) && !S.ex[slug(n)] ? slug(n) : uid());
-      S.ex[id] = { n, m: $("#em").value, bw: !!$("#eb").value }; commit(); shut(); cb ? cb(id) : render();
+      S.ex[id] = { n, m: $("#em").value, bw: !!$("#eb").value, q: $("#eq").value }; commit(); shut(); cb ? cb(id) : render();
     },
     off() { S.ex[x].off = true; commit(); shut(); render(); toast("Hidden. Its history is kept."); }
   });
@@ -375,7 +409,7 @@ const ACT = {
   addset(e) { const it = found().items[at(e)], l = it.sets[it.sets.length - 1]; touch(R.a); it.sets.push({ w: l ? l.w : "", r: "", d: false }); commit(); render(); },
   cutset(e) { touch(R.a); found().items[at(e)].sets.pop(); commit(); render(); },
   xmenu(e) { exerciseMenu(found(), at(e)); },
-  addex() { picker("Add an exercise", x => { const s = found(); touch(R.a); s.items.push(blankItem({ x, sets: 3, reps: "8–12" })); s.custom = true; commit(); render(); }); },
+  addex() { picker("Add exercises", xs => { const s = found(); touch(R.a); for (const x of xs) s.items.push(blankItem({ x, sets: 3, reps: "8–12" })); s.custom = true; commit(); render(); }, { many: true, have: found().items.map(t => t.x) }); },
   keep() {
     const s = found(), items = s.items.map(i => ({ x: i.x, sets: i.sets.length, reps: i.reps })), p = S.plan.find(q => q.id === s.p);
     sure("Do these every week?", p ? `Your usual ${p.title} session will change to these exercises.` : `${s.title} will be added to every week on ${DAYS[s.day]}.`, "Update my plan", () => {
@@ -400,8 +434,8 @@ const ACT = {
   pdel(e) { plan().items.splice(at(e), 1); changed(plan()); },
   less(e) { const t = plan().items[at(e)]; t.sets = Math.max(1, t.sets - 1); changed(plan()); },
   plus(e) { const t = plan().items[at(e)]; t.sets = Math.min(12, t.sets + 1); changed(plan()); },
-  pswap(e) { const t = plan().items[at(e)]; picker("Swap " + exName(t.x) + " for", x => { t.x = x; changed(plan()); }); },
-  padd() { picker("Add an exercise", x => { plan().items.push({ x, sets: 3, reps: "8–12" }); changed(plan()); }); },
+  pswap(e) { const t = plan().items[at(e)]; picker("Swap " + exName(t.x) + " for", x => { t.x = x; changed(plan()); }, { m: (S.ex[t.x] || {}).m, have: plan().items.map(i => i.x) }); },
+  padd() { picker("Add exercises", xs => { for (const x of xs) plan().items.push({ x, sets: 3, reps: "8–12" }); changed(plan()); }, { many: true, have: plan().items.map(t => t.x) }); },
   pkill() { const p = plan(); sure("Delete " + p.title + "?", "It goes from future weeks. Past sessions stay in your log.", "Delete", () => { S.plan = S.plan.filter(q => q !== p); planChanged(p.id); commit(); location.hash = "plan"; }); },
   lib: library,
   /* more */

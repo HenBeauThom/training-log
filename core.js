@@ -1,7 +1,7 @@
 "use strict";
 /* Data model, dates and statistics. No DOM in this file.
 
-   S.ex     {id: {n: name, m: muscle, bw: bodyweight exercise?}}
+   S.ex     {id: {n: name, m: muscle, bw: bodyweight exercise?, q: key of EQUIP, off: hidden?}}
    S.plan   [{id, day 0-6, title, sub, kind: gym|cardio|yoga|other, items: [{x: exercise id, sets, reps}]}]
    S.weeks  {"<monday>": {s: [{id, p: plan id, day, title, sub, kind, done, custom, note, km, min,
                                yt: yoga type, yl: yoga level,
@@ -35,27 +35,10 @@ const num = v => { const n = parseFloat(String(v == null ? "" : v).replace(",", 
 const clone = o => JSON.parse(JSON.stringify(o));
 const round = (n, p = 0) => Math.round(n * 10 ** p) / 10 ** p;
 
-const LIBRARY = {
-  Chest: ["Bench press", "Incline bench press", "Incline dumbbell press", "Dumbbell bench press", "Flys", "Cable crossover", "Chest press machine", "Push-ups*"],
-  Back: ["Pull-ups*", "Chin-ups*", "Lat pull-down", "Seated row", "Barbell row", "Dumbbell row", "T-bar row", "Deadlift", "Straight-arm pull-down", "Shrugs"],
-  Shoulders: ["Military press", "Overhead press", "Lateral raises", "Rear delt machine", "Face pulls", "Arnold press", "Front raises", "Upright row"],
-  Biceps: ["Seated bicep curls", "Hammer curls", "Barbell curl", "Preacher curl", "Cable curl"],
-  Triceps: ["Dips*", "Tricep extensions", "Tricep push-down", "Skull crushers", "Close-grip bench press"],
-  Quads: ["Angled leg press", "Leg extension", "Back squat", "Front squat", "Goblet squat", "Hack squat", "Walking lunges", "Bulgarian split squat"],
-  Hamstrings: ["Leg curl", "Romanian deadlift", "Good mornings"],
-  Glutes: ["Glute bridge", "Hip thrust", "Hip abduction", "Cable kickback"],
-  Calves: ["Standing calf raise", "Seated calf raise"],
-  Core: ["Plank*", "Hanging leg raise*", "Cable crunch", "Ab wheel*", "Russian twist"]
-};
-const slug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 function starter() {
   const ex = {};
-  for (const m in LIBRARY) for (const raw of LIBRARY[m]) {
-    const n = raw.replace("*", "");
-    ex[slug(n)] = { n, m, bw: raw.endsWith("*") };
-  }
-  const s = (day, title, items) => ({ id: uid(), day, title, sub: "", kind: "gym", items: items.map(([x, sets, reps]) => ({ x: slug(x), sets, reps })) });
+  const s = (day, title, items) => ({ id: uid(), day, title, sub: "", kind: "gym", items: items.map(([n, sets, reps]) => { const x = slug(n); ex[x] = clone(CATALOG[x]); return { x, sets, reps }; }) });
   return {
     v: 1, ex, weeks: {}, body: [], off: [], steps: {}, set: { rest: 90, sound: true }, backup: "",
     plan: [
