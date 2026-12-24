@@ -1,5 +1,6 @@
 "use strict";
-/* Little cartoon heads for the group. Each person picks one; only its key is shared. Never add photos here: this code is public. */
+/* Little cartoon heads for the group. Each person picks one, or a photo of their own, which goes
+   to their account and the group's board only. Never add photos here: this code is public. */
 const HEADS = (() => {
   const c = (d, f, more = "") => `<path d="${d}" fill="${f}" ${more}/>`;
   const FACE = "M13 20Q13 9.5 24 9.5T35 20V26Q35 32 31 36Q27.5 39.5 24 39.5T17 36Q13 32 13 26Z";
@@ -36,9 +37,41 @@ const HEADS = (() => {
     s: ["Sloth", `<g transform="translate(24 29) scale(1.5)" fill="none" stroke-linecap="round" stroke-linejoin="round">${face(0)}</g>`]
   };
 })();
-const headOf = k => Object.hasOwn(HEADS, String(k)) ? String(k) : "s";      // no choice yet: a sloth
-const headPic = k => `<svg class="head-pic" viewBox="0 0 48 48" aria-hidden="true">${HEADS[headOf(k)][1]}</svg>`;
+const PHOTO = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]{100,30000}$/;             // a small square, made by cropSheet
+const headOf = k => PHOTO.test(k) || Object.hasOwn(HEADS, String(k)) ? String(k) : "s";      // no choice yet: a sloth
+const headPic = k => PHOTO.test(k) ? `<img class="head-pic" src="${k}" alt="">` : `<svg class="head-pic" viewBox="0 0 48 48" aria-hidden="true">${HEADS[headOf(k)][1]}</svg>`;
+function setHead(k) { S.set.face = k; commit(); cloudNow(); shut(); render(); }
 function headSheet() {
-  sheet(`<h2>Choose your head</h2><p class="mut">Your group sees it next to your name.</p><div class="heads">${Object.keys(HEADS).map(k => `<button data-a="head" data-v="${k}" aria-label="${HEADS[k][0]}" aria-pressed="${S.set.face === k}">${headPic(k)}</button>`).join("")}</div><button class="btn sec" data-a="no">Cancel</button>`,
-    { no: shut, head(b) { S.set.face = b.dataset.v; commit(); cloudNow(); shut(); render(); } });
+  sheet(`<h2>Choose your head</h2><p class="mut">Your group sees it next to your name.</p><label class="btn filebtn">Use a photo of you<input type="file" id="hp" accept="image/*"></label><div class="heads">${Object.keys(HEADS).map(k => `<button data-a="head" data-v="${k}" aria-label="${HEADS[k][0]}" aria-pressed="${S.set.face === k}">${headPic(k)}</button>`).join("")}</div><button class="btn sec" data-a="no">Cancel</button>`,
+    { no: shut, head(b) { setHead(b.dataset.v); } });
+  $("#hp").onchange = e => {
+    const f = e.target.files[0]; if (!f) return;
+    const img = new Image(), url = URL.createObjectURL(f);
+    img.onload = () => { URL.revokeObjectURL(url); if (sheetEl.open) cropSheet(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); toast("That photo couldn't be opened. Try another."); };
+    img.src = url;
+  };
+}
+/* Drag and zoom until the face fills the circle. Only the 160 px square is kept: redrawing it drops the location and other details a photo carries. */
+function cropSheet(img) {
+  const N = 160, fit = N / Math.min(img.naturalWidth, img.naturalHeight); let zoom = 1, x = img.naturalWidth / 2, y = img.naturalHeight / 2, at = null;
+  sheet(`<h2>Fit your face in the circle</h2><canvas id="crop" width="${N}" height="${N}" role="img" aria-label="Your photo. Drag to move it"></canvas><label class="f">Zoom<input type="range" id="cz" min="1" max="8" step="0.02" value="1"></label><p class="mut">Only people in your group can see it, and you can change it at any time.</p><button class="btn" data-a="use">Use this photo</button><button class="btn sec" data-a="back">Back</button>`, {
+    back: headSheet,
+    use() {
+      let out = ""; for (const q of [.85, .7, .5, .3]) { out = c.toDataURL("image/jpeg", q); if (PHOTO.test(out)) return setHead(out); }
+      toast("That photo couldn't be used. Try another.");
+    }
+  });
+  const c = $("#crop"), g = c.getContext("2d");
+  const paint = () => {
+    const k = fit * zoom, h = N / k / 2;
+    x = Math.min(img.naturalWidth - h, Math.max(h, x)); y = Math.min(img.naturalHeight - h, Math.max(h, y));
+    g.fillStyle = "#fff"; g.fillRect(0, 0, N, N); g.imageSmoothingQuality = "high";
+    g.drawImage(img, x - h, y - h, h * 2, h * 2, 0, 0, N, N);
+  };
+  $("#cz").oninput = e => { zoom = +e.target.value; paint(); };
+  c.onpointerdown = e => { at = [e.clientX, e.clientY]; c.setPointerCapture(e.pointerId); };
+  c.onpointermove = e => { if (!at) return; const k = fit * zoom * c.clientWidth / N; x -= (e.clientX - at[0]) / k; y -= (e.clientY - at[1]) / k; at = [e.clientX, e.clientY]; paint(); };
+  c.onpointerup = c.onpointercancel = () => { at = null; };
+  paint();
 }
