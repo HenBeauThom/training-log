@@ -238,12 +238,12 @@ function stepSheet() {
 function stepsCard() {
   const from = since(), days = Object.keys(S.steps).filter(d => d >= from).sort();
   if (!days.length) return "";
-  const vs = days.map(d => S.steps[d]), long = ui.range !== 28; let pts = [];
+  const vs = days.map(d => S.steps[d]), long = S.set.stepsBy === "week"; let pts = [];
   if (long) { const w = {}; for (const d of days) (w[mondayOf(d)] = w[mondayOf(d)] || []).push(S.steps[d]); for (let k = mondayOf(days[0]); k <= today(); k = plus(k, 7)) pts.push({ d: k, v: w[k] ? sum(w[k], v => v) / w[k].length : 0 }); }
   else for (let d = days[0]; d <= today(); d = plus(d, 1)) pts.push({ d, v: S.steps[d] || 0 });
   const then = draw;
-  draw = () => { if (then) then(); chart($("#cs"), pts, { type: "bar", span: long ? 6 : 0, unit: "steps", label: "Steps", tip: p => (long ? "Week of " : "") + fmt(p.d) + ": " + Math.round(p.v).toLocaleString() + (long ? " a day" : "") }); };
-  return `<div class="tiles"><div class="tile"><span class="big">${Math.round(sum(vs, v => v) / vs.length).toLocaleString()}</span><small>steps a day</small></div><div class="tile"><span class="big">${Math.max(...vs).toLocaleString()}</span><small>best day</small></div><div class="tile"><span class="big">${(S.steps[today()] || 0).toLocaleString()}</span><small>today so far</small></div></div>${chartCard("cs", long ? "Steps, daily average each week" : "Steps each day", "")}`;
+  draw = () => { if (then) then(); chart($("#cs"), pts, { type: "bar", span: long ? 6 : 0, unit: "steps", label: "Steps", tip: p => (long ? "Week of " : "") + fmt(p.d) + ": " + (p.v ? Math.round(p.v).toLocaleString() + (long ? " a day" : "") : "none recorded") }); };
+  return `<div class="tiles"><div class="tile"><span class="big">${Math.round(sum(vs, v => v) / vs.length).toLocaleString()}</span><small>steps a day</small></div><div class="tile"><span class="big">${Math.max(...vs).toLocaleString()}</span><small>best day</small></div><div class="tile"><span class="big">${(S.steps[today()] || 0).toLocaleString()}</span><small>today so far</small></div></div><div class="card"><h3 style="margin-bottom:10px">Steps</h3>${chips("stepsby", [["day", "Each day"], ["week", "Weekly average"]], long ? "week" : "day", true)}<div class="chart" id="cs"></div></div>`;
 }
 
 /* ---------- the account card in More ---------- */
@@ -291,6 +291,7 @@ function cloudStart() {
   Object.assign(ACT, {
     signin() { signIn(false); }, signup() { signIn(true); }, signout: signOut, stepkey: newStepKey, steplink: stepSheet,
     retry() { trouble = ""; status(); C.uid ? listen() : firstTime(); },
+    stepsby(e) { S.set.stepsBy = e.dataset.v; commit(); render(); },
     gw(e) { ui.gw = +e.dataset.v; render(); }, by(e) { ui.by = e.dataset.v; render(); }
   });
   view.addEventListener("change", e => { if (e.target.id === "gname") { S.set.name = e.target.value.trim(); commit(); } });
