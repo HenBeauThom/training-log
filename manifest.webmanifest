@@ -7,11 +7,11 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#F4CDBB",
-  "theme_color": "#F4CDBB",
+  "background_color": "#CFE0F2",
+  "theme_color": "#CFE0F2",
   "icons": [
-    {"src": "icons/blobski-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-    {"src": "icons/blobski-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-    {"src": "icons/blobski-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    {"src": "icons/glacier-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/glacier-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icons/glacier-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
   ]
 }

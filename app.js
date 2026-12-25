@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = 16;                                        // keep in step with VERSION in sw.js
+const APP_VERSION = 17;                                        // keep in step with VERSION in sw.js
 const $ = (q, el = document) => el.querySelector(q);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const view = $("#view"), sheetEl = $("#sheet");
@@ -59,8 +59,8 @@ function weekScreen() {
   const install = !matchMedia("(display-mode: standalone)").matches && !navigator.standalone && !S.set.hint
     ? `<div class="card"><h3>Put this on your home screen</h3><p class="mut">iPhone: tap Share, then Add to Home Screen. Android: open the browser menu, then Install app. Open it from there before you add any data.</p><button class="chip" data-a="hint">Got it</button></div>` : "";
   return `<header class="glass"><div class="brand"><img src="icons/${skinOf(S.set)}-180.png" alt="" width="46" height="46"><h1>Sloth-fitness</h1></div><section class="hero"><div class="row"><button class="ic" data-a="wk" data-v="-7" aria-label="Previous week">‹</button><div class="range">${fmt(cur)} to ${fmt(plus(cur, 6))}</div><button class="ic" data-a="wk" data-v="7" aria-label="Next week">›</button></div>
-    <div class="row count"><span class="big">${done}</span><span class="of">of ${w.s.length} sessions done</span></div>
-    <div class="dots" aria-hidden="true">${w.s.map((s, i) => `<i class="${i < done ? "on" : ""}"></i>`).join("")}</div></section></header>${install}
+    <div class="row count"><span class="big">${done}</span><span class="of">${w.s.length ? `of ${w.s.length} sessions done` : "sessions planned"}</span></div>
+    <div class="dots" aria-hidden="true">${w.s.map((s, i) => `<i class="${i < done ? "on" : ""}"></i>`).join("")}</div></section></header>${install}${S.plan.length ? "" : setUpCard}
     ${cur !== now ? `<button class="btn sec" data-a="now">Back to this week</button>` : ""}
     ${DAYS.map((n, d) => {
       const date = plus(cur, d), here = w.s.filter(s => s.day === d);
@@ -71,6 +71,21 @@ function weekScreen() {
     }).join("")}
     <button class="btn sec" style="margin-top:24px;background:var(--card)" data-a="addsess">Add a session this week</button>
     <button class="btn sec" style="background:var(--card)" data-a="off">Flag holiday, illness or injury</button>`;
+}
+
+/* ---------- the first schedule ---------- */
+const setUpCard = `<div class="card"><h3>Create your gym schedule</h3><p class="mut">Choose what you do on each day of a usual week. It's then ready for you every week, and you can change it at any time.</p><button class="btn" data-a="setup">Create my schedule</button></div>`;
+const USUAL = [["Push", "gym"], ["Pull", "gym"], ["Legs", "gym"], ["Upper body", "gym"], ["Lower body", "gym"], ["Full body", "gym"], ["Gym session", "gym"], ["Run", "cardio"], ["Cycle", "cardio"], ["Yoga", "yoga"], ["Activity", "other"]];
+function setUp() {
+  sheet(`<h2>Your usual week</h2><p class="mut">Leave a day as it is to rest. You add the exercises next, and can put a second session on a day in Plan.</p>${DAYS.map((n, d) => `<label class="day"><span>${n}</span><select data-d="${d}"><option value="">Rest day</option>${USUAL.map(([t], i) => `<option value="${i}">${t}</option>`).join("")}</select></label>`).join("")}
+    <button class="btn" data-a="ok">Create my schedule</button><button class="btn sec" data-a="no">Not now</button>`, {
+    ok() {
+      const add = [...sheetEl.querySelectorAll("[data-d]")].filter(e => e.value).map(e => ({ id: uid(), day: +e.dataset.d, title: USUAL[e.value][0], sub: "", kind: USUAL[e.value][1], items: [] }));
+      if (!add.length) return toast("Choose something for at least one day");
+      S.plan.push(...add); add.forEach(p => planChanged(p.id)); commit(); shut();
+      R.tab === "plan" ? render() : location.hash = "plan"; scrollTo(0, 0); toast("Schedule created");
+    }, no: shut
+  });
 }
 
 /* ---------- time off ---------- */
@@ -340,10 +355,10 @@ function bodyView() {
 /* ---------- PLAN ---------- */
 function planScreen() {
   const p = S.plan.find(q => q.id === R.a);
-  if (!p) return `<header class="glass"><h1>Your usual week</h1></header><p class="mut">Each new week starts from this. To change one week only, open that session in Train instead.</p>
-    ${DAYS.map((n, d) => S.plan.filter(q => q.day === d).map((q, i) => `${i ? "" : `<h2>${n}</h2>`}<a class="card" style="display:flex;text-decoration:none;align-items:center;margin-bottom:8px" href="#plan/${q.id}"><span class="grow"><h3>${esc(q.title)}</h3><span class="mut">${esc([q.kind === "gym" ? q.items.map(t => exName(t.x)).join(", ") : "", q.sub].filter(Boolean).join(" · "))}</span></span></a>`).join("")).join("")}
-    <button class="btn" style="margin-top:20px" data-a="newplan">Add a session to every week</button>
-    <h2>Exercises</h2><button class="btn sec" style="background:var(--card)" data-a="lib">Edit your exercise list</button>`;
+  if (!p) return `<header class="glass"><h1>Your usual week</h1></header><p class="mut">Each new week starts from this. To change one week only, open that session in Train instead.</p>${S.plan.length ? "" : setUpCard}
+    ${DAYS.map((n, d) => S.plan.filter(q => q.day === d).map((q, i) => `${i ? "" : `<h2>${n}</h2>`}<a class="card" style="display:flex;text-decoration:none;align-items:center;margin-bottom:8px" href="#plan/${q.id}"><span class="grow"><h3>${esc(q.title)}</h3><span class="mut">${esc([q.kind === "gym" ? q.items.map(t => exName(t.x)).join(", ") || "Tap to add exercises" : "", q.sub].filter(Boolean).join(" · "))}</span></span></a>`).join("")).join("")}
+    ${S.plan.length ? `<button class="btn" style="margin-top:20px" data-a="newplan">Add a session to every week</button>` : ""}
+    ${Object.keys(S.ex).length ? `<h2>Exercises</h2><button class="btn sec" style="background:var(--card)" data-a="lib">Edit your exercise list</button>` : ""}`;
   return `<header class="glass head"><a class="ic" href="#plan" aria-label="Back to the plan">‹</a><h1>${esc(p.title)}</h1></header>
     <div class="card"><label class="f">Name<input data-p="title" value="${esc(p.title)}"></label><label class="f">Details<input data-p="sub" value="${esc(p.sub)}" placeholder="Time, distance, a reminder"></label>
     <label class="f">Type<select data-p="kind">${[["gym", "Gym"], ["cardio", "Run or ride"], ["yoga", "Yoga"], ["other", "Other"]].map(([v, t]) => `<option value="${v}"${v === p.kind ? " selected" : ""}>${t}</option>`).join("")}</select></label>
@@ -396,7 +411,7 @@ const ACT = {
   wk(e) { cur = plus(cur, +e.dataset.v); render(); }, now() { cur = mondayOf(today()); render(); },
   done(e) { const s = touch(cur).s.find(q => q.id === e.dataset.v); s.done = !s.done; commit(); render(); },
   smenu(e) { sessionMenu(R.tab === "session" ? R.a : cur, e.dataset.v); },
-  addsess: addSession,
+  addsess: addSession, setup: setUp,
   /* workout */
   set(e) {
     const s = found(), it = s.items[at(e)], j = +e.closest(".set").dataset.j, t = it.sets[j]; touch(R.a);

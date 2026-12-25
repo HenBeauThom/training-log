@@ -1,8 +1,8 @@
 /* Bump VERSION with every release, together with APP_VERSION in app.js. Open apps then update themselves. */
-const VERSION = "training-log-16";
+const VERSION = "training-log-17";
 const FILES = ["./", "index.html", "app.css", "skin.js", "catalog.js", "core.js", "charts.js", "sloth.js", "heads.js", "cloud.js", "app.js",
   "vendor/firebase-app-compat.js", "vendor/firebase-auth-compat.js", "vendor/firebase-firestore-compat.js", "manifest.webmanifest",
-  "fonts/abril.woff2", "fonts/instrument-500.woff2", "fonts/instrument-600.woff2", "fonts/instrument-700.woff2", "icons/blobski-192.png", "icons/blobski-512.png",
+  "fonts/abril.woff2", "fonts/instrument-500.woff2", "fonts/instrument-600.woff2", "fonts/instrument-700.woff2", "icons/glacier-192.png", "icons/glacier-512.png",
   ...["blobski", "glacier", "fern"].flatMap(k => [`icons/${k}-180.png`, ...["light", "dark", 1, 2, 3].map(n => `skins/${k}-${n}.webp`)])];
 
 self.addEventListener("install", e => e.waitUntil(

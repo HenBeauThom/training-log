@@ -38,7 +38,7 @@ function put(o, id, j) {
   if (id.startsWith("w-")) { const k = id.slice(2); if (v && Array.isArray(v.s)) o.weeks[k] = v; else delete o.weeks[k]; }
   else if (PARTS.includes(id) && v && Array.isArray(v) === ["plan", "body", "off"].includes(id)) o[id] = v;
 }
-const blankLog = () => { const o = starter(); if (S.set.hint) o.set.hint = 1; if (S.set.skin) o.set.skin = S.set.skin; if (S.set.mode) o.set.mode = S.set.mode; return o; };
+const blankLog = () => { const o = starter(); if (S.set.hint) o.set.hint = 1; o.set.skin = skinOf(S.set); if (S.set.mode) o.set.mode = S.set.mode; return o; };
 const untouched = o => !o.body.length && !Object.keys(o.steps).length && !Object.values(o.weeks).some(w => w.s.some(started));
 function swapLog(o) { S = normal(o); virt = {}; save(); render(); }
 

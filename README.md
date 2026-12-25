@@ -4,7 +4,7 @@ A gym and cardio tracker that installs to a phone's home screen and works offlin
 Plain HTML, CSS and JavaScript: no build step and no server of its own. Signing in is optional; it syncs through Firebase.
 
 - `catalog.js`: the built-in exercises
-- `core.js`: data model and statistics
+- `core.js`: data model and statistics. New logs start empty, on the Glacier skin
 - `charts.js`: SVG charts
 - `skin.js`: the skins people choose between; their colours are at the top of `app.css`, their pictures in `skins/`
 - `app.js`: screens and actions

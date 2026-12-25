@@ -36,18 +36,8 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const round = (n, p = 0) => Math.round(n * 10 ** p) / 10 ** p;
 
 
-function starter() {
-  const ex = {};
-  const s = (day, title, items) => ({ id: uid(), day, title, sub: "", kind: "gym", items: items.map(([n, sets, reps]) => { const x = slug(n); ex[x] = clone(CATALOG[x]); return { x, sets, reps }; }) });
-  return {
-    v: 1, ex, weeks: {}, body: [], off: [], steps: {}, set: { rest: 90, sound: true }, backup: "",
-    plan: [
-      s(0, "Push", [["Bench press", 4, "6–8"], ["Overhead press", 3, "8–12"], ["Flys", 3, "12–15"], ["Tricep extensions", 3, "12–15"]]),
-      s(2, "Pull", [["Pull-ups", 3, "6–10"], ["Seated row", 3, "10–12"], ["Face pulls", 3, "15–20"], ["Hammer curls", 3, "10–12"]]),
-      s(4, "Legs", [["Angled leg press", 4, "8–10"], ["Leg extension", 3, "12–15"], ["Leg curl", 3, "12–15"], ["Glute bridge", 3, "10–12"]])
-    ]
-  };
-}
+/* A brand-new log: nothing planned, so the app asks for a schedule. Only new logs name a skin here: older ones without one stay on Blobski (skin.js). */
+const starter = () => ({ v: 1, ex: {}, weeks: {}, body: [], off: [], steps: {}, set: { rest: 90, sound: true, skin: "glacier" }, backup: "", plan: [] });
 
 /* ---------- storage ---------- */
 let S = load();

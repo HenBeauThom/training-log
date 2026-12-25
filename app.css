@@ -124,6 +124,8 @@ dialog h2{margin:0 0 12px}
 .ex:nth-of-type(3n+2) .slo,.li:nth-of-type(3n+2) .slo{background-image:var(--art2)}.ex:nth-of-type(3n) .slo,.li:nth-of-type(3n) .slo{background-image:var(--art3)}
 .li .slo{width:54px;height:54px;border-width:2px}.big-slo{width:180px;height:180px;margin:0 auto 14px}
 
+.day{display:grid;grid-template-columns:112px 1fr;align-items:center;margin-bottom:8px;font-weight:700}.day select{font-size:16px}
+
 /* choosing a skin */
 .skins{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 12px}
 .skins button{background:var(--glass) center/cover;color:var(--ink);border-radius:18px;padding:12px 0 10px;box-shadow:inset 0 0 0 1px var(--line)}
