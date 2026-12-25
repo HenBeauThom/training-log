@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = 12;                                        // keep in step with VERSION in sw.js
+const APP_VERSION = 13;                                        // keep in step with VERSION in sw.js
 const $ = (q, el = document) => el.querySelector(q);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const view = $("#view"), sheetEl = $("#sheet");
@@ -115,9 +115,9 @@ function sessionMenu(k, id) {
 }
 function addSession() {
   sheet(`<h2>Add a session</h2>${S.plan.length ? `<p class="mut">From your plan</p><div class="chips">${S.plan.map(p => `<button class="chip" data-a="plan" data-v="${p.id}">${esc(p.title)}</button>`).join("")}</div>` : ""}
-    <p class="mut">Something new</p><div class="chips"><button class="chip" data-a="new" data-v="gym">Gym</button><button class="chip" data-a="new" data-v="cardio">Run or ride</button><button class="chip" data-a="new" data-v="yoga">Yoga</button><button class="chip" data-a="new" data-v="other">Other</button></div>`, {
+    <p class="mut">Something new</p><div class="chips"><button class="chip" data-a="new" data-v="gym">Gym</button><button class="chip" data-a="new" data-v="full">Full body</button><button class="chip" data-a="new" data-v="cardio">Run or ride</button><button class="chip" data-a="new" data-v="yoga">Yoga</button><button class="chip" data-a="new" data-v="other">Other</button></div>`, {
     plan(e) { put(fromPlan(S.plan.find(p => p.id === e.dataset.v))); },
-    new(e) { const v = e.dataset.v; put(fromPlan({ id: "", day: 0, title: { gym: "Gym session", cardio: "Run", yoga: "Yoga", other: "Activity" }[v], sub: "", kind: v, items: [] })); }
+    new(e) { const v = e.dataset.v; put(fromPlan({ id: "", day: 0, title: { gym: "Gym session", full: "Full body", cardio: "Run", yoga: "Yoga", other: "Activity" }[v], sub: "", kind: v === "full" ? "gym" : v, items: [] })); }
   });
   function put(s) {
     s.day = cur === mondayOf(today()) ? (new Date().getDay() + 6) % 7 : 0; s.moved = true;
