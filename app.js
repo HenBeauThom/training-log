@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = 15;                                        // keep in step with VERSION in sw.js
+const APP_VERSION = 16;                                        // keep in step with VERSION in sw.js
 const $ = (q, el = document) => el.querySelector(q);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const view = $("#view"), sheetEl = $("#sheet");
@@ -46,8 +46,9 @@ function route() {
   });
   render(); scrollTo(0, 0); awake();
 }
-function render() { draw = null; view.innerHTML = SCREENS[R.tab](); if (draw) draw(); }
+function render() { wear(S.set); draw = null; view.innerHTML = SCREENS[R.tab](); if (draw) draw(); }
 addEventListener("hashchange", route);
+nightTime.addEventListener("change", () => wear(S.set));
 let rw = innerWidth; addEventListener("resize", () => { if (innerWidth !== rw) { rw = innerWidth; if (draw) draw(); } });
 
 /* ---------- TRAIN: the week ---------- */
@@ -57,9 +58,9 @@ function weekScreen() {
   const w = week(cur), done = w.s.filter(s => s.done).length, now = mondayOf(today());
   const install = !matchMedia("(display-mode: standalone)").matches && !navigator.standalone && !S.set.hint
     ? `<div class="card"><h3>Put this on your home screen</h3><p class="mut">iPhone: tap Share, then Add to Home Screen. Android: open the browser menu, then Install app. Open it from there before you add any data.</p><button class="chip" data-a="hint">Got it</button></div>` : "";
-  return `<div class="brand"><img src="icons/sloth-192.png" alt="" width="46" height="46"><h1>Sloth-fitness</h1></div>` + install + `<section class="hero"><div class="row"><button class="ic" data-a="wk" data-v="-7" aria-label="Previous week">‹</button><div class="range">${fmt(cur)} to ${fmt(plus(cur, 6))}</div><button class="ic" data-a="wk" data-v="7" aria-label="Next week">›</button></div>
-    <div class="row" style="align-items:baseline;margin-top:10px"><span class="big">${done}</span><span class="of">of ${w.s.length} sessions done</span></div>
-    <div class="dots" aria-hidden="true">${w.s.map((s, i) => `<i class="${i < done ? "on" : ""}"></i>`).join("")}</div></section>
+  return `<header class="glass"><div class="brand"><img src="icons/${skinOf(S.set)}-180.png" alt="" width="46" height="46"><h1>Sloth-fitness</h1></div><section class="hero"><div class="row"><button class="ic" data-a="wk" data-v="-7" aria-label="Previous week">‹</button><div class="range">${fmt(cur)} to ${fmt(plus(cur, 6))}</div><button class="ic" data-a="wk" data-v="7" aria-label="Next week">›</button></div>
+    <div class="row count"><span class="big">${done}</span><span class="of">of ${w.s.length} sessions done</span></div>
+    <div class="dots" aria-hidden="true">${w.s.map((s, i) => `<i class="${i < done ? "on" : ""}"></i>`).join("")}</div></section></header>${install}
     ${cur !== now ? `<button class="btn sec" data-a="now">Back to this week</button>` : ""}
     ${DAYS.map((n, d) => {
       const date = plus(cur, d), here = w.s.filter(s => s.day === d);
@@ -132,9 +133,9 @@ const showSets = (x, sets) => timed(x) ? sets.map(t => num(t.r) + " min").join("
 const short = (x, sets) => timed(x) ? showSets(x, sets) : sets.map(t => num(t.w) + "×" + num(t.r)).join(", ");
 function sessionScreen() {
   const s = found();
-  if (!s) return `<div class="head"><a class="ic" href="#week" aria-label="Back">‹</a><h1>Not found</h1></div><p>This session isn't in your log any more.</p>`;
+  if (!s) return `<header class="glass head"><a class="ic" href="#week" aria-label="Back">‹</a><h1>Not found</h1></header><p>This session isn't in your log any more.</p>`;
   const date = plus(R.a, s.day);
-  const head = `<div class="head"><a class="ic" href="#week" aria-label="Back to the week">‹</a><h1>${esc(s.title)}<div class="mut" style="font-family:var(--sans);letter-spacing:0">${DAYS[s.day]} ${fmt(date)}</div></h1><button class="ic" data-a="smenu" data-v="${s.id}" aria-label="Session options">⋯</button></div>`;
+  const head = `<header class="glass head"><a class="ic" href="#week" aria-label="Back to the week">‹</a><h1>${esc(s.title)}<div class="mut">${DAYS[s.day]} ${fmt(date)}</div></h1><button class="ic" data-a="smenu" data-v="${s.id}" aria-label="Session options">⋯</button></header>`;
   const note = `<label class="f" style="margin-top:14px">Notes<textarea data-n="note" placeholder="How it felt, what to change">${esc(s.note)}</textarea></label>`;
   const fin = `<button class="btn" data-a="finish">${s.done ? "Mark as not done" : "Finish session"}</button>`;
   if (s.kind === "yoga") {
@@ -285,7 +286,7 @@ const since = () => ui.range ? plus(today(), -ui.range) : "0000-01-01";
 const pct = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(round(v)) + "%";
 const chartCard = (id, title, help) => `<div class="card"><h3>${esc(title)}</h3>${help ? `<p class="mut">${esc(help)}</p>` : ""}<div class="chart" id="${id}"></div></div>`;
 function progressScreen() {
-  const top = `<h1>Progress</h1>${chips("seg", ["Overview", "Exercise", "Muscles", "Body", "Group"].map(s => [s, s]), ui.seg, true)}${ui.seg === "Group" ? "" : chips("range", [[28, "4 wks"], [91, "3 mo"], [182, "6 mo"], [0, "All"]], ui.range, true)}`;
+  const top = `<header class="glass"><h1>Progress</h1>${chips("seg", ["Overview", "Exercise", "Muscles", "Body", "Group"].map(s => [s, s]), ui.seg, true)}${ui.seg === "Group" ? "" : chips("range", [[28, "4 wks"], [91, "3 mo"], [182, "6 mo"], [0, "All"]], ui.range, true)}</header>`;
   return top + { Overview: overview, Exercise: exerciseView, Muscles: muscleView, Body: bodyView, Group: groupView }[ui.seg]();
 }
 function overview() {
@@ -339,11 +340,11 @@ function bodyView() {
 /* ---------- PLAN ---------- */
 function planScreen() {
   const p = S.plan.find(q => q.id === R.a);
-  if (!p) return `<h1>Your usual week</h1><p class="mut">Each new week starts from this. To change one week only, open that session in Train instead.</p>
+  if (!p) return `<header class="glass"><h1>Your usual week</h1></header><p class="mut">Each new week starts from this. To change one week only, open that session in Train instead.</p>
     ${DAYS.map((n, d) => S.plan.filter(q => q.day === d).map((q, i) => `${i ? "" : `<h2>${n}</h2>`}<a class="card" style="display:flex;text-decoration:none;align-items:center;margin-bottom:8px" href="#plan/${q.id}"><span class="grow"><h3>${esc(q.title)}</h3><span class="mut">${esc([q.kind === "gym" ? q.items.map(t => exName(t.x)).join(", ") : "", q.sub].filter(Boolean).join(" · "))}</span></span></a>`).join("")).join("")}
     <button class="btn" style="margin-top:20px" data-a="newplan">Add a session to every week</button>
     <h2>Exercises</h2><button class="btn sec" style="background:var(--card)" data-a="lib">Edit your exercise list</button>`;
-  return `<div class="head"><a class="ic" href="#plan" aria-label="Back to the plan">‹</a><h1>${esc(p.title)}</h1></div>
+  return `<header class="glass head"><a class="ic" href="#plan" aria-label="Back to the plan">‹</a><h1>${esc(p.title)}</h1></header>
     <div class="card"><label class="f">Name<input data-p="title" value="${esc(p.title)}"></label><label class="f">Details<input data-p="sub" value="${esc(p.sub)}" placeholder="Time, distance, a reminder"></label>
     <label class="f">Type<select data-p="kind">${[["gym", "Gym"], ["cardio", "Run or ride"], ["yoga", "Yoga"], ["other", "Other"]].map(([v, t]) => `<option value="${v}"${v === p.kind ? " selected" : ""}>${t}</option>`).join("")}</select></label>
     <p class="mut">Day</p>${chips("pday", DAYS.map((n, i) => [i, n.slice(0, 3)]), p.day, true)}</div>
@@ -360,7 +361,9 @@ function library() {
 /* ---------- MORE ---------- */
 function moreScreen() {
   const n = Object.keys(S.weeks).filter(k => S.weeks[k].s.some(started)).length;
-  return `<h1>More</h1>${accountCard()}<div class="card"><h3>Rest timer</h3><p class="mut">Starts when you tick a set.</p>${chips("rest", [[0, "Off"], [60, "1:00"], [90, "1:30"], [120, "2:00"], [180, "3:00"]], S.set.rest)}<p class="mut">Sound when it ends</p>${chips("sound", [[1, "On"], [0, "Off"]], S.set.sound ? 1 : 0)}</div>
+  return `<header class="glass"><h1>More</h1></header>
+    <div class="card"><h3>Skin</h3><div class="skins">${Object.keys(SKINS).map(k => `<button data-a="skin" data-v="${k}" data-skin="${k}" data-mode="${shade(S.set)}" aria-pressed="${k === skinOf(S.set)}"><img src="icons/${k}-180.png" alt="" width="54" height="54"><b>${SKINS[k]}</b></button>`).join("")}</div>${chips("mode", MODES, modeOf(S.set), true)}</div>
+    ${accountCard()}<div class="card"><h3>Rest timer</h3><p class="mut">Starts when you tick a set.</p>${chips("rest", [[0, "Off"], [60, "1:00"], [90, "1:30"], [120, "2:00"], [180, "3:00"]], S.set.rest, true)}<p class="mut">Sound when it ends</p>${chips("sound", [[1, "On"], [0, "Off"]], S.set.sound ? 1 : 0)}</div>
     <div class="card"><h3>Backup</h3><p class="mut">Your log, ${n} ${n === 1 ? "week" : "weeks"} so far, ${C.uid ? "is kept on this phone and in your account. A file of your own is an optional extra." : "is stored only on this phone. Deleting the app deletes it, so save a copy now and then."} ${S.backup ? "Last backup: " + fmt(S.backup) + "." : "No backup yet."}</p>
     <button class="btn" data-a="export">Save a backup</button><button class="btn sec" data-a="csv">Export sets as a spreadsheet</button>
     <label class="btn sec" style="display:grid;place-items:center;cursor:pointer">Load a backup<input type="file" id="file" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px;min-height:0"></label></div>
@@ -442,6 +445,7 @@ const ACT = {
   pkill() { const p = plan(); sure("Delete " + p.title + "?", "It goes from future weeks. Past sessions stay in your log.", "Delete", () => { S.plan = S.plan.filter(q => q !== p); planChanged(p.id); commit(); location.hash = "plan"; }); },
   lib: library,
   /* more */
+  skin(e) { S.set.skin = e.dataset.v; commit(); render(); }, mode(e) { S.set.mode = e.dataset.v; commit(); render(); },
   rest(e) { S.set.rest = +e.dataset.v; commit(); render(); }, sound(e) { S.set.sound = e.dataset.v === "1"; commit(); render(); },
   async export() { const old = S.backup; S.backup = today(); if (await give(`training-log-${today()}.json`, JSON.stringify(S), "application/json")) { commit(); render(); } else S.backup = old; },
   csv() { give(`training-sets-${today()}.csv`, csv(), "text/csv"); }
@@ -473,7 +477,7 @@ view.addEventListener("change", e => {
     let o = null; try { o = JSON.parse(x); } catch (_) { }
     t.value = "";
     if (!valid(o)) return toast("That file isn't a backup from this app");
-    sure("Load this backup?", `It holds ${Object.keys(o.weeks).length} weeks and replaces everything in the app now.`, "Load it", () => { const { stepKey, name, face } = S.set; S = normal(o); if (C.uid) Object.assign(S.set, { stepKey, name, face }); virt = {}; commit(); render(); toast("Backup loaded"); });
+    sure("Load this backup?", `It holds ${Object.keys(o.weeks).length} weeks and replaces everything in the app now.`, "Load it", () => { const { stepKey, name, face, skin, mode } = S.set; S = normal(o); Object.assign(S.set, { skin, mode }); if (C.uid) Object.assign(S.set, { stepKey, name, face }); virt = {}; commit(); render(); toast("Backup loaded"); });
   });
 });
 addEventListener("storage", e => { if (e.key === KEY && e.newValue) { S = load(); index = null; virt = {}; render(); } });

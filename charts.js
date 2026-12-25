@@ -44,7 +44,7 @@ function chart(box, pts, opt) {
     const w = Math.max(Math.min(2, slot), Math.min(24, slot - 2));
     pts.forEach((p, i) => {
       const h = y(0) - y(p.v), r = Math.min(4, h, w / 2);
-      if (h > 0) g += `<path class="bar" data-i="${i}" d="M${xs[i] - w / 2} ${y(0)}v${-(h - r)}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}v${h - r}z"/>`;
+      if (h > 0) g += `<path class="bar" fill="url(#glow)" data-i="${i}" d="M${xs[i] - w / 2} ${y(0)}v${-(h - r)}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}v${h - r}z"/>`;
     });
   } else {
     g += `<polyline class="line" points="${pts.map((p, i) => xs[i] + "," + y(p.v)).join(" ")}"/>`;

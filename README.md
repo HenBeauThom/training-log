@@ -6,6 +6,7 @@ Plain HTML, CSS and JavaScript: no build step and no server of its own. Signing 
 - `catalog.js`: the built-in exercises
 - `core.js`: data model and statistics
 - `charts.js`: SVG charts
+- `skin.js`: the skins people choose between; their colours are at the top of `app.css`, their pictures in `skins/`
 - `app.js`: screens and actions
 - `sloth.js`: the sloth, its movements, and which one each exercise uses
 - `heads.js`: the cartoon heads people pick for the group
