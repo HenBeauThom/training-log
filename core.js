@@ -127,14 +127,20 @@ const METRICS = {
   top: { n: "Top weight", u: "kg", f: h => maxOf(h.sets, s => num(s.w)), help: "The heaviest set of each session." },
   vol: { n: "Volume", u: "kg", f: h => sum(h.sets, s => num(s.w) * num(s.r)), help: "Weight × reps, added up over the session." },
   reps: { n: "Best set", u: "reps", f: h => maxOf(h.sets, s => num(s.r)), help: "The most reps in one set." },
-  total: { n: "Total reps", u: "reps", f: h => sum(h.sets, s => num(s.r)), help: "All reps in the session." }
+  total: { n: "Total reps", u: "reps", f: h => sum(h.sets, s => num(s.r)), help: "All reps in the session." },
+  mins: { n: "Total time", u: "min", f: h => sum(h.sets, s => num(s.r)), help: "All the minutes in the session." },
+  long: { n: "Longest", u: "min", f: h => maxOf(h.sets, s => num(s.r)), help: "The longest go in one session." }
 };
-const metricsFor = x => S.ex[x] && S.ex[x].bw ? ["total", "reps", "top"] : ["e1rm", "top", "vol"];
+/* Timed exercises keep their minutes where others keep reps. */
+const timed = x => !!(S.ex[x] || CATALOG[x] || {}).min, unit = x => timed(x) ? "min" : "reps";
+const firstItem = x => (CATALOG[x] || {}).warm ? { x, sets: 1, reps: "5" } : timed(x) ? { x, sets: 3, reps: "1" } : { x, sets: 3, reps: "8–12" };
+const addItems = (items, xs, make = i => i) => { items.push(...xs.filter(x => !(CATALOG[x] || {}).warm).map(x => make(firstItem(x)))); items.unshift(...xs.filter(x => (CATALOG[x] || {}).warm).map(x => make(firstItem(x)))); };
+const metricsFor = x => timed(x) ? ["mins", "long"] : S.ex[x] && S.ex[x].bw ? ["total", "reps", "top"] : ["e1rm", "top", "vol"];
 const series = (x, m, since) => history(x).filter(h => h.d >= since).map(h => ({ d: h.d, v: METRICS[m].f(h) })).filter(p => p.v > 0);
 
 /* Is this set the best ever, before this session? Bodyweight moves compare added weight, then reps. */
 function isBest(x, set, k, sid, date) {
-  if (!counts(set)) return false;
+  if (!counts(set) || (CATALOG[x] || {}).warm) return false;
   const old = history(x).filter(h => h.d < date && !(h.k === k && h.sid === sid)).flatMap(h => h.sets);
   if (!old.length) return false;
   if (S.ex[x].bw) return old.every(o => num(set.w) > num(o.w) || (num(set.w) === num(o.w) && num(set.r) > num(o.r)));

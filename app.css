@@ -63,6 +63,7 @@ label.f{display:block;font-size:14px;color:var(--ink2);margin-bottom:12px}label.
 .ex .row{align-items:flex-start}.ex .ic{margin:-6px -8px 0 0;background:none;color:var(--ink2)}
 .last{font-size:14px;color:var(--ink2);margin:2px 0 0}
 .set{display:grid;grid-template-columns:20px 1fr 1fr 48px;gap:8px;align-items:center;margin-top:8px}
+.set.one{grid-template-columns:20px 1fr 48px}
 .set>span{font-size:14px;font-weight:700;color:var(--ink2);text-align:center}
 .fld{position:relative}.fld input{font-weight:700;font-size:18px;padding-right:42px}.fld u{position:absolute;right:11px;top:15px;font-size:13px;color:var(--ink2);text-decoration:none;pointer-events:none}
 .ok{width:48px;height:48px;border-radius:14px;background:var(--field);display:grid;place-items:center}

@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = 14;                                        // keep in step with VERSION in sw.js
+const APP_VERSION = 15;                                        // keep in step with VERSION in sw.js
 const $ = (q, el = document) => el.querySelector(q);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const view = $("#view"), sheetEl = $("#sheet");
@@ -128,8 +128,8 @@ function addSession() {
 
 /* ---------- TRAIN: one workout ---------- */
 const found = () => /^\d{4}-\d\d-\d\d$/.test(R.a || "") && week(R.a).s.find(s => s.id === R.b);
-const showSets = (x, sets) => sets.map(t => (num(t.w) ? num(t.w) + (S.ex[x] && S.ex[x].bw ? " kg added" : " kg") : S.ex[x] && S.ex[x].bw ? "Bodyweight" : "0 kg") + " × " + num(t.r)).join(", ");
-const short = sets => sets.map(t => num(t.w) + "×" + num(t.r)).join(", ");
+const showSets = (x, sets) => timed(x) ? sets.map(t => num(t.r) + " min").join(", ") : sets.map(t => (num(t.w) ? num(t.w) + (S.ex[x] && S.ex[x].bw ? " kg added" : " kg") : S.ex[x] && S.ex[x].bw ? "Bodyweight" : "0 kg") + " × " + num(t.r)).join(", ");
+const short = (x, sets) => timed(x) ? showSets(x, sets) : sets.map(t => num(t.w) + "×" + num(t.r)).join(", ");
 function sessionScreen() {
   const s = found();
   if (!s) return `<div class="head"><a class="ic" href="#week" aria-label="Back">‹</a><h1>Not found</h1></div><p>This session isn't in your log any more.</p>`;
@@ -144,11 +144,11 @@ function sessionScreen() {
   if (s.kind !== "gym") return head + `<div class="card">${act(s)}<div class="row"><label class="f grow">Distance, km<input data-n="km" inputmode="decimal" value="${esc(s.km)}"></label><label class="f grow">Time, minutes<input data-n="min" inputmode="decimal" value="${esc(s.min)}"></label></div><p id="pace" class="mut">${pace(s)}</p>${note}</div>` + fin;
   return head + s.items.map((it, i) => {
     const last = lastTime(it.x, date, s.id), bw = (S.ex[it.x] || {}).bw;
-    return `<section class="card ex" data-i="${i}"><div class="row"><button data-a="xmenu" tabindex="-1" aria-hidden="true">${slo(it.x)}</button><div class="grow"><h3>${esc(exName(it.x))}</h3><p class="last">${it.reps ? "Aim for " + esc(it.reps) + " reps" : "No rep target"}${last ? `<br>Last time, ${fmt(last.d)}: <b>${short(last.sets)}</b>` : ""}</p></div>
+    return `<section class="card ex" data-i="${i}"><div class="row"><button data-a="xmenu" tabindex="-1" aria-hidden="true">${slo(it.x)}</button><div class="grow"><h3>${esc(exName(it.x))}</h3><p class="last">${it.reps ? "Aim for " + esc(it.reps) + " " + unit(it.x) : timed(it.x) ? "No target" : "No rep target"}${last ? `<br>Last time, ${fmt(last.d)}: <b>${short(it.x, last.sets)}</b>` : ""}</p></div>
       <button class="ic" data-a="xmenu" aria-label="Change ${esc(exName(it.x))}">⋯</button></div>
       ${it.sets.map((t, j) => {
         const q = last && (last.sets[j] || last.sets[last.sets.length - 1]);
-        return `<div class="set" data-j="${j}"><span>${j + 1}</span><div class="fld"><input data-f="w" inputmode="decimal" autocomplete="off" aria-label="Weight, set ${j + 1}" value="${esc(t.w)}" placeholder="${q ? num(q.w) : bw ? 0 : ""}"><u>${bw ? "+kg" : "kg"}</u></div><div class="fld"><input data-f="r" inputmode="numeric" autocomplete="off" aria-label="Reps, set ${j + 1}" value="${esc(t.r)}" placeholder="${q ? num(q.r) : ""}"><u>reps</u></div><button class="ok" data-a="set" aria-pressed="${!!counts(t)}" aria-label="Set ${j + 1} done"></button>${isBest(it.x, t, R.a, s.id, date) ? `<div class="pb">New best</div>` : ""}</div>`;
+        return `<div class="set${timed(it.x) ? " one" : ""}" data-j="${j}"><span>${j + 1}</span>${timed(it.x) ? "" : `<div class="fld"><input data-f="w" inputmode="decimal" autocomplete="off" aria-label="Weight, set ${j + 1}" value="${esc(t.w)}" placeholder="${q ? num(q.w) : bw ? 0 : ""}"><u>${bw ? "+kg" : "kg"}</u></div>`}<div class="fld"><input data-f="r" inputmode="${timed(it.x) ? "decimal" : "numeric"}" autocomplete="off" aria-label="${timed(it.x) ? "Minutes" : "Reps"}, set ${j + 1}" value="${esc(t.r)}" placeholder="${q ? num(q.r) : ""}"><u>${unit(it.x)}</u></div><button class="ok" data-a="set" aria-pressed="${!!counts(t)}" aria-label="Set ${j + 1} done"></button>${isBest(it.x, t, R.a, s.id, date) ? `<div class="pb">New best</div>` : ""}</div>`;
       }).join("")}
       <div class="links"><button data-a="addset">Add set</button>${it.sets.length > 1 ? `<button data-a="cutset">Remove last set</button>` : ""}</div></section>`;
   }).join("") + `<button class="btn sec" style="background:var(--card)" data-a="addex">Add exercise</button>
@@ -160,7 +160,7 @@ const pace = s => num(s.km) && num(s.min) ? (p => `${Math.floor(p / 60)}:${Strin
 function exerciseMenu(s, i) {
   const it = s.items[i];
   const done = fn => () => { touch(R.a); fn(); s.custom = true; commit(); shut(); render(); };
-  sheet(`<h2>${esc(exName(it.x))}</h2>${slo(it.x, "big-slo")}<label class="f">Rep target<input id="reps" value="${esc(it.reps)}" placeholder="8–12"></label>
+  sheet(`<h2>${esc(exName(it.x))}</h2>${slo(it.x, "big-slo")}<label class="f">${timed(it.x) ? "Target, minutes" : "Rep target"}<input id="reps" value="${esc(it.reps)}" placeholder="${timed(it.x) ? 5 : "8–12"}"></label>
     <button class="btn" data-a="ok">Save target</button>
     <button class="btn sec" data-a="swap">Swap for another exercise</button>
     <div class="row"><button class="btn sec" data-a="up" ${i ? "" : "disabled"}>Move up</button><button class="btn sec" data-a="down" ${i < s.items.length - 1 ? "" : "disabled"}>Move down</button></div>
@@ -209,11 +209,11 @@ function picker(title, cb, { many, m = "", have = [] } = {}) {
   });
   const li = x => {
     const h = history(x).slice(-1)[0], best = h && h.sets.reduce((a, b) => num(b.w) > num(a.w) || (num(b.w) === num(a.w) && num(b.r) > num(a.r)) ? b : a);
-    return `<button class="li" data-a="pick" data-v="${esc(x)}"${many ? ` aria-pressed="${sel.includes(x)}"` : ""}>${slo(x, "", true)}<span class="grow"><b>${esc(all[x].n)}</b><small>${esc([all[x].m, EQUIP[equip(x)], have.includes(x) ? "already here" : ""].filter(Boolean).join(" · "))}</small></span>${best ? `<span class="val">${num(best.w) ? num(best.w) + " kg × " + num(best.r) : num(best.r) + " reps"}<small>${fmt(h.d)}</small></span>` : ""}</button>`;
+    return `<button class="li" data-a="pick" data-v="${esc(x)}"${many ? ` aria-pressed="${sel.includes(x)}"` : ""}>${slo(x, "", true)}<span class="grow"><b>${esc(all[x].n)}</b><small>${esc([...(all[x].warm ? ["Warm-up"] : [all[x].m, EQUIP[equip(x)]]), have.includes(x) ? "already here" : ""].filter(Boolean).join(" · "))}</small></span>${best ? `<span class="val">${num(best.w) ? num(best.w) + " kg × " + num(best.r) : num(best.r) + " " + unit(x)}<small>${fmt(h.d)}</small></span>` : ""}</button>`;
   };
   const list = () => {
     const typed = $("#find").value.trim(), words = typed.toLowerCase().split(/[\s-]+/).filter(Boolean), fm = $("#pm").value, fq = $("#pq").value;
-    const hits = order.filter(x => (!fm || all[x].m === fm) && (!fq || equip(x) === fq) && words.every(w => `${all[x].n} ${all[x].m} ${EQUIP[equip(x)] || ""}`.toLowerCase().includes(w)));
+    const hits = order.filter(x => (!fm || all[x].m === fm) && (!fq || equip(x) === fq) && words.every(w => `${all[x].n} ${all[x].m} ${EQUIP[equip(x)] || ""}${all[x].warm ? " warm up rope" : ""}`.toLowerCase().includes(w)));
     let html = "", letter = "";
     if (!typed && !fm && !fq && recent.length) html = `<h3>Recent</h3>${recent.map(li).join("")}`;
     for (const x of hits) { const c = all[x].n[0].toUpperCase(); if (!typed && c !== letter) html += `<h3>${esc(letter = c)}</h3>`; html += li(x); }
@@ -227,21 +227,24 @@ function editExercise(x, name, cb, m) {
   const e = S.ex[x] || { n: name, m: m || "Other", bw: false }, q = equip(x);
   sheet(`<h2>${x ? "Edit exercise" : "New exercise"}</h2><label class="f">Name<input id="en" value="${esc(e.n)}"></label><label class="f">Main muscle<select id="em">${MUSCLES.map(m => `<option${m === e.m ? " selected" : ""}>${m}</option>`).join("")}</select></label>
     <label class="f">Equipment<select id="eq"><option value="">Not set</option>${Object.entries(EQUIP).map(([v, t]) => `<option value="${v}"${v === q ? " selected" : ""}>${t}</option>`).join("")}</select></label>
-    <label class="f">Weight<select id="eb"><option value="">Weight lifted</option><option value="1"${e.bw ? " selected" : ""}>Bodyweight, plus any added weight</option></select></label>
+    <label class="f">What you log<select id="eb"><option value="">Weight and reps</option><option value="1"${e.bw && !e.min ? " selected" : ""}>Bodyweight reps, plus any added weight</option><option value="2"${e.min ? " selected" : ""}>Time, in minutes</option></select></label>
     <button class="btn" data-a="ok">Save</button>${x ? `<button class="btn bad" data-a="off">Hide from the list</button>` : ""}`, {
     ok() {
       const n = $("#en").value.trim(); if (!n) return $("#en").focus();
       const clash = Object.keys(S.ex).find(q => q !== x && S.ex[q].n.toLowerCase() === n.toLowerCase());
       if (clash && !S.ex[clash].off) return toast("You already have an exercise with that name");
       const id = x || clash || (slug(n) && !S.ex[slug(n)] ? slug(n) : uid());
-      S.ex[id] = { n, m: $("#em").value, bw: !!$("#eb").value, q: $("#eq").value }; commit(); shut(); cb ? cb(id) : render();
+      S.ex[id] = { n, m: $("#em").value, bw: !!$("#eb").value, q: $("#eq").value }; if ($("#eb").value === "2") S.ex[id].min = true; if (e.warm) S.ex[id].warm = true; commit(); shut(); cb ? cb(id) : render();
     },
     off() { S.ex[x].off = true; commit(); shut(); render(); toast("Hidden. Its history is kept."); }
   });
 }
 
 /* ---------- rest timer ---------- */
-let endAt = 0, tickId = 0, audio = null;
+let endAt = 0, tickId = 0, audio = null, typed = null;
+/* Typing reps ticks the set, so the rest starts when the field is left, or when the tick is tapped to confirm. typed: {t: that set, x, ran} */
+const restAfter = x => { unlockAudio(); if (!(CATALOG[x] || {}).warm) rest(S.set.rest); };
+const restTyped = () => { if (!typed.ran) { typed.ran = true; restAfter(typed.x); } };
 function rest(sec) {
   if (!sec) return;
   endAt = Date.now() + sec * 1000; clearInterval(tickId); tickId = setInterval(tick, 250); tick();
@@ -345,7 +348,7 @@ function planScreen() {
     <label class="f">Type<select data-p="kind">${[["gym", "Gym"], ["cardio", "Run or ride"], ["yoga", "Yoga"], ["other", "Other"]].map(([v, t]) => `<option value="${v}"${v === p.kind ? " selected" : ""}>${t}</option>`).join("")}</select></label>
     <p class="mut">Day</p>${chips("pday", DAYS.map((n, i) => [i, n.slice(0, 3)]), p.day, true)}</div>
     ${p.kind === "gym" ? p.items.map((it, i) => `<div class="card" data-i="${i}"><div class="row"><h3 class="grow">${esc(exName(it.x))}</h3><button class="ic" data-a="pup" ${i ? "" : "disabled"} aria-label="Move up">↑</button><button class="ic" data-a="pdown" ${i < p.items.length - 1 ? "" : "disabled"} aria-label="Move down">↓</button><button class="ic" data-a="pdel" aria-label="Remove ${esc(exName(it.x))}">×</button></div>
-      <div class="row" style="margin-top:10px"><div class="step"><button class="ic" data-a="less" aria-label="Fewer sets">−</button><b>${it.sets}</b><button class="ic" data-a="plus" aria-label="More sets">+</button></div><span class="mut">sets of</span><input data-pr class="grow" value="${esc(it.reps)}" aria-label="Rep target" placeholder="8–12"></div>
+      <div class="row" style="margin-top:10px"><div class="step"><button class="ic" data-a="less" aria-label="Fewer sets">−</button><b>${it.sets}</b><button class="ic" data-a="plus" aria-label="More sets">+</button></div><span class="mut">sets of</span><input data-pr class="grow" value="${esc(it.reps)}" aria-label="Target" placeholder="${timed(it.x) ? 5 : "8–12"}">${timed(it.x) ? `<span class="mut">min</span>` : ""}</div>
       <button class="chip" style="margin-top:10px" data-a="pswap">Swap</button></div>`).join("") + `<button class="btn" data-a="padd">Add exercise</button>` : ""}
     <button class="btn bad" data-a="pkill">Delete this session from the plan</button>`;
 }
@@ -372,7 +375,7 @@ async function give(name, text, type) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10000); return true;
 }
 function csv() {
-  const q = v => { v = String(v); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }, out = ["Date,Session,Exercise,Muscle,Set,Weight kg,Reps"];
+  const q = v => { v = String(v); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }, out = ["Date,Session,Exercise,Muscle,Set,Weight kg,Reps or minutes"];
   for (const k of Object.keys(S.weeks).sort()) for (const s of [...S.weeks[k].s].sort((a, b) => a.day - b.day)) for (const it of s.items)
     it.sets.filter(counts).forEach((t, i) => out.push([plus(k, s.day), q(s.title), q(exName(it.x)), (S.ex[it.x] || {}).m || "", i + 1, num(t.w), num(t.r)].join(",")));
   return "\ufeff" + out.join("\r\n");
@@ -394,13 +397,14 @@ const ACT = {
   /* workout */
   set(e) {
     const s = found(), it = s.items[at(e)], j = +e.closest(".set").dataset.j, t = it.sets[j]; touch(R.a);
-    if (counts(t)) t.d = false;
+    if (counts(t) && typed && typed.t === t) { restTyped(); typed = null; }
+    else if (counts(t)) t.d = false;
     else {
       const last = lastTime(it.x, plus(R.a, s.day), s.id), q = last && (last.sets[j] || last.sets[last.sets.length - 1]);
       if (t.w === "") t.w = q ? String(num(q.w)) : S.ex[it.x] && S.ex[it.x].bw ? "0" : "";
       if (t.r === "" && q) t.r = String(num(q.r));
-      if (!num(t.r)) { commit(); render(); return toast("Enter your reps first"); }
-      t.d = true; unlockAudio(); rest(S.set.rest);
+      if (!num(t.r)) { commit(); render(); return toast(timed(it.x) ? "Enter your minutes first" : "Enter your reps first"); }
+      t.d = true; restAfter(it.x);
     }
     commit(); render();
     if (t.d && isBest(it.x, t, R.a, s.id, plus(R.a, s.day))) toast("New best on " + exName(it.x));
@@ -408,7 +412,7 @@ const ACT = {
   addset(e) { const it = found().items[at(e)], l = it.sets[it.sets.length - 1]; touch(R.a); it.sets.push({ w: l ? l.w : "", r: "", d: false }); commit(); render(); },
   cutset(e) { touch(R.a); found().items[at(e)].sets.pop(); commit(); render(); },
   xmenu(e) { exerciseMenu(found(), at(e)); },
-  addex() { picker("Add exercises", xs => { const s = found(); touch(R.a); for (const x of xs) s.items.push(blankItem({ x, sets: 3, reps: "8–12" })); s.custom = true; commit(); render(); }, { many: true, have: found().items.map(t => t.x) }); },
+  addex() { picker("Add exercises", xs => { const s = found(); touch(R.a); addItems(s.items, xs, blankItem); s.custom = true; commit(); render(); }, { many: true, have: found().items.map(t => t.x) }); },
   keep() {
     const s = found(), items = s.items.map(i => ({ x: i.x, sets: i.sets.length, reps: i.reps })), p = S.plan.find(q => q.id === s.p);
     sure("Do these every week?", p ? `Your usual ${p.title} session will change to these exercises.` : `${s.title} will be added to every week on ${DAYS[s.day]}.`, "Update my plan", () => {
@@ -434,7 +438,7 @@ const ACT = {
   less(e) { const t = plan().items[at(e)]; t.sets = Math.max(1, t.sets - 1); changed(plan()); },
   plus(e) { const t = plan().items[at(e)]; t.sets = Math.min(12, t.sets + 1); changed(plan()); },
   pswap(e) { const t = plan().items[at(e)]; picker("Swap " + exName(t.x) + " for", x => { t.x = x; changed(plan()); }, { m: (S.ex[t.x] || {}).m, have: plan().items.map(i => i.x) }); },
-  padd() { picker("Add exercises", xs => { for (const x of xs) plan().items.push({ x, sets: 3, reps: "8–12" }); changed(plan()); }, { many: true, have: plan().items.map(t => t.x) }); },
+  padd() { picker("Add exercises", xs => { addItems(plan().items, xs); changed(plan()); }, { many: true, have: plan().items.map(t => t.x) }); },
   pkill() { const p = plan(); sure("Delete " + p.title + "?", "It goes from future weeks. Past sessions stay in your log.", "Delete", () => { S.plan = S.plan.filter(q => q !== p); planChanged(p.id); commit(); location.hash = "plan"; }); },
   lib: library,
   /* more */
@@ -451,13 +455,18 @@ document.addEventListener("click", e => {
 /* typing saves at once; the screen is only redrawn when the field is left */
 view.addEventListener("input", e => {
   const t = e.target, d = t.dataset;
-  if (d.f) { const it = found().items[at(t)], s = it.sets[+t.closest(".set").dataset.j]; touch(R.a); s[d.f] = t.value.trim(); if (d.f === "r") s.d = num(s.r) > 0; t.closest(".set").querySelector(".ok").setAttribute("aria-pressed", !!counts(s)); commit(); }
+  if (d.f) { const it = found().items[at(t)], s = it.sets[+t.closest(".set").dataset.j]; touch(R.a); s[d.f] = t.value.trim(); if (d.f === "r") { s.d = num(s.r) > 0; if (!s.d) typed = null; else if (!num(t.defaultValue) && !(typed && typed.t === s)) { typed = { t: s, x: it.x }; unlockAudio(); } } t.closest(".set").querySelector(".ok").setAttribute("aria-pressed", !!counts(s)); commit(); }
   else if (d.n) { const s = found(); touch(R.a); s[d.n] = t.value; if ($("#pace")) $("#pace").textContent = pace(s); if (d.n === "yt") $(".act").outerHTML = act(s); commit(); }
   else if ("pr" in d) { plan().items[at(t)].reps = t.value.trim(); planChanged(plan().id); commit(); }
   else if (d.p && d.p !== "kind") { plan()[d.p] = t.value; planChanged(plan().id); commit(); }
 });
 view.addEventListener("change", e => {
   const t = e.target;
+  if (t.dataset.f === "r" && typed) {
+    const me = typed, s = found(); t.defaultValue = t.value;
+    if (R.a === mondayOf(today()) && !s.done) restTyped();
+    setTimeout(() => { if (typed === me) typed = null; }, 600);
+  }
   if (t.dataset.c) { ui[t.dataset.c] = t.value; if (t.dataset.c === "x") ui.m = ""; render(); }
   if (t.dataset.p === "kind") { plan().kind = t.value; changed(plan()); }
   if (t.id === "file" && t.files[0]) t.files[0].text().then(x => {

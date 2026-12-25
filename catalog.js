@@ -1,5 +1,5 @@
 "use strict";
-/* The built-in exercises, by main muscle. The letter after | is the equipment (see EQUIP); w also means bodyweight.
+/* The built-in exercises, by main muscle. The letter after | is the equipment (see EQUIP); w also means bodyweight, and |warm a timed warm-up.
    One is copied into a person's own list the first time they pick it. Its id is made from its name, so never rename one. */
 const EQUIP = { b: "Barbell", d: "Dumbbell", m: "Machine", c: "Cable", w: "Bodyweight", k: "Kettlebell", r: "Band", o: "Other" };
 const slug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -26,8 +26,9 @@ for (const [m, text] of Object.entries({
   Calves: `Standing calf raise|m, Seated calf raise|m, Calf press|m, Dumbbell calf raise|d, Barbell calf raise|b, Calf raise (Smith machine)|m, Bodyweight calf raise|w, Single-leg calf raise|w, Tibialis raise|w`,
   Core: `Plank|w, Side plank|w, Hanging leg raise|w, Hanging knee raise|w, Lying leg raise|w, Captain's chair knee raise|w, Crunches|w, Bicycle crunch|w, Reverse crunch|w, Decline crunch|w, Sit-ups|w, V-ups|w, Dead bug|w, Bird dog|w, Hollow hold|w, Flutter kicks|w, Mountain climbers|w, Toes to bar|w,
     Cable crunch|c, Ab crunch machine|m, Cable woodchop|c, Pallof press|c, Ab wheel|w, Russian twist|o, Torso rotation machine|m, Dumbbell side bend|d`,
-  Other: `Power clean|b, Clean and jerk|b, Clean and press|b, Snatch|b, Kettlebell clean|k, Kettlebell snatch|k, Dumbbell snatch|d, Turkish get-up|k, Thrusters|b, Dumbbell thrusters|d, Farmer's carry|d, Burpees|w, Battle ropes|o, Ball slams|o, Wall balls|o, Tyre flip|o, Bear crawl|w`
+  Other: `Power clean|b, Clean and jerk|b, Clean and press|b, Snatch|b, Kettlebell clean|k, Kettlebell snatch|k, Dumbbell snatch|d, Turkish get-up|k, Thrusters|b, Dumbbell thrusters|d, Farmer's carry|d, Burpees|w, Battle ropes|o, Ball slams|o, Wall balls|o, Tyre flip|o, Bear crawl|w, Skipping|o|warm`
 })) for (const item of text.split(",")) {
-  const [n, q] = item.trim().split("|");
-  CATALOG[slug(n)] = { n, m, bw: q === "w", q };
+  const [n, q, warm] = item.trim().split("|");
+  CATALOG[slug(n)] = { n, m, bw: q === "w" || !!warm, q };
+  if (warm) Object.assign(CATALOG[slug(n)], { min: true, warm: true });      // logged in minutes, and goes first in a session
 }

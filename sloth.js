@@ -35,6 +35,12 @@ const MOVES = {
     const v = dir(90 - at * 360), a = add([57, 93], v, 7), b = add([57, 93], v, -7), pose = { h: [47, 68], t: 42, n: -34, f: a, f2: b, a: [86, 64] };
     return { round: 1, s: 1.5, p: [pose, pose], back: ground(at) + tyre(28, at) + tyre(94, at) + line([28, 94], [57, 93], 3, PAD) + line([57, 93], [48, 79], 3, PAD) + line([28, 94], [49, 81], 3, PAD) + line([49, 81], [84, 75], 3, PAD) + line([57, 93], [84, 75], 3, PAD) + line([94, 94], [82, 65], 3, PAD) + line([82, 65], [89, 64], 3) + line([41, 77], [54, 77], 5) + line(a, b, 2.4) };
   },
+  skip: (q, at = 0) => {
+    const c = Math.cos(at * Math.PI * 2), up = Math.max(0, c) * 9, w = at * Math.PI * 2, hx = 29 + Math.cos(w) * 1.5, hy = 70 + Math.sin(w) * 2 - up / 2, y = 54 + 59 * c;
+    const pose = { h: [60, 78 + Math.max(0, -c) * 2.5 - up], f: [7, 110 - up], a: [hx, hy] };
+    const Y = (4 * y - hy) / 3, rope = `<path d="M${r1(60 - hx - 5)} ${r1(hy)}C${r1(60 - hx - 12)} ${r1(Y)} ${r1(60 + hx + 12)} ${r1(Y)} ${r1(60 + hx + 5)} ${r1(hy)}" stroke="${PAD}" stroke-width="2.6"/>`;
+    return { front: 1, round: 1, s: .9, still: .12, p: [pose, pose], back: at < .5 ? rope : "", over: at < .5 ? "" : rope };      // up behind, down in front
+  },
   yoga: () => ({ round: 1, rest: .45, s: 17, back: line([8, 113], [114, 113], 4, PAD), p: [
     { h: [54, 77], t: -3, n: 0, f: [54, 110], f2: [56, 110], a: [74, 15], a2: [72, 14] },
     { h: [46, 77], t: 112, n: 0, f: [50, 110], f2: [52, 110], a: [66, 110], a2: [66, 110] },
@@ -127,7 +133,7 @@ const MOVES = {
 /* Which move suits an exercise: the first line whose words are in its name. This also covers names people make up. */
 const MATCH = [
   ["wallsit", /wall sit/], ["nordic", /nordic/], ["legpress", /leg press|single-leg press|calf press/], ["seatcurl", /seated leg curl/], ["standcurl", /standing leg curl/], ["legcurl", /leg curl|hamstring|glute-ham/], ["legext", /leg extension|leg ext|knee extension|single-leg extension/],
-  ["seatcalf", /seated calf/], ["calf", /calf|calves|tibialis/], ["stepup", /step.?up/], ["jump", /jump|jacks|skip/], ["burpee", /burpee/], ["slam", /slam|wall ball/], ["ropes", /rope(s)?$|battle/], ["sled", /sled|prowler/], ["wheel", /wheel|rollout/],
+  ["seatcalf", /seated calf/], ["calf", /calf|calves|tibialis/], ["stepup", /step.?up/], ["skip", /skipping|jump(ing)? rope|skip rope/], ["jump", /jump|jacks|skip/], ["burpee", /burpee/], ["slam", /slam|wall ball/], ["ropes", /rope(s)?$|battle/], ["sled", /sled|prowler/], ["wheel", /wheel|rollout/],
   ["climb", /climber|bear crawl/], ["thruster", /thruster/], ["clean", /clean|snatch|jerk|tyre|tire/], ["swing", /swing/], ["abduct", /cable hip abduction|side walk/], ["carry", /carry|farmer|walk$|treadmill/], ["lunge", /lunge|split squat/], ["squat", /squat/],
   ["openlegs", /abduct|adduct|clam/], ["donkey", /donkey|fire hydrant/], ["thrust", /hip thrust/], ["bridge", /bridge/], ["revhyper", /reverse hyper/], ["kick", /cable kickback|glute kickback/], ["hinge", /deadlift|good morning|rdl|pull-through|rack pull/],
   ["upright", /upright/], ["shrug", /shrug/], ["facepull", /face pull/], ["extrot", /rotation(?! machine)/], ["fly", /\bfly|flye|pec deck|crossover|rear delt|pull-apart/], ["lateral", /lateral|side raise/], ["frontraise", /front raise/],
@@ -218,7 +224,7 @@ function slothFrame(id, q, at, blink) {
   };
   const leg = (s, col) => foot(s.leg, s.hp, col), arm = (s, col) => limb(s.sh, s.arm[0], s.arm[1], 5.8, col) + claws(s.arm[1], s.arm[0]);
   const wire = (a, b) => line(a, b, M.lever ? 4 : hold === "rope" ? 3 : 1.6, hold === "r" ? "var(--best)" : INK);
-  let back = (M.back || "") + (M.fore || ""), kitBack = "", kitFore = "";
+  let back = (M.back || "") + (M.fore || ""), kitBack = "", kitFore = M.over || "";
   const bh = add(J.s, [Math.sin(rad(J.t - 90)), -Math.cos(rad(J.t - 90))], 5);
   if (hold === "smith" || hold === "smithback") { const x = hold === "smith" ? ends[0][0] : bh[0]; back += line([x, 4], [x, 111], 2); }
   if (hold === "back" || hold === "smithback") kitFore += kit("b", bh);
@@ -249,7 +255,7 @@ const act = s => { const m = actFor(s); return m ? `<span class="slo big-slo act
 const inView = new Set(), calm = matchMedia("(prefers-reduced-motion:reduce)");
 function paint(el, now) {
   const m = el.dataset.m, still = "still" in el.dataset || calm.matches, M = MOVES[m](el.dataset.q), secs = (M.s || 2.6) * 1000;
-  const at = still ? .72 : M.round ? now / secs % 1 : (1 - Math.cos(now / secs * Math.PI * 2)) / 2;
+  const at = still ? M.still || .72 : M.round ? now / secs % 1 : (1 - Math.cos(now / secs * Math.PI * 2)) / 2;
   el.innerHTML = `<svg viewBox="-4 -8 128 128" fill="none" stroke-linecap="round" stroke-linejoin="round">${slothFrame(m, el.dataset.q, at, !still && now % 4200 < 160)}</svg>`;
 }
 const eye = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { if (!e.target.firstChild) paint(e.target, performance.now()); if (!("still" in e.target.dataset)) inView.add(e.target); } else inView.delete(e.target); }, { rootMargin: "80px" });
