@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = 13;                                        // keep in step with VERSION in sw.js
+const APP_VERSION = 14;                                        // keep in step with VERSION in sw.js
 const $ = (q, el = document) => el.querySelector(q);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const view = $("#view"), sheetEl = $("#sheet");
@@ -115,9 +115,9 @@ function sessionMenu(k, id) {
 }
 function addSession() {
   sheet(`<h2>Add a session</h2>${S.plan.length ? `<p class="mut">From your plan</p><div class="chips">${S.plan.map(p => `<button class="chip" data-a="plan" data-v="${p.id}">${esc(p.title)}</button>`).join("")}</div>` : ""}
-    <p class="mut">Something new</p><div class="chips"><button class="chip" data-a="new" data-v="gym">Gym</button><button class="chip" data-a="new" data-v="full">Full body</button><button class="chip" data-a="new" data-v="cardio">Run or ride</button><button class="chip" data-a="new" data-v="yoga">Yoga</button><button class="chip" data-a="new" data-v="other">Other</button></div>`, {
+    <p class="mut">Something new</p><div class="chips"><button class="chip" data-a="new" data-v="gym">Gym</button><button class="chip" data-a="new" data-v="full">Full body</button><button class="chip" data-a="new" data-v="cardio">Run</button><button class="chip" data-a="new" data-v="ride">Cycle</button><button class="chip" data-a="new" data-v="yoga">Yoga</button><button class="chip" data-a="new" data-v="other">Other</button></div>`, {
     plan(e) { put(fromPlan(S.plan.find(p => p.id === e.dataset.v))); },
-    new(e) { const v = e.dataset.v; put(fromPlan({ id: "", day: 0, title: { gym: "Gym session", full: "Full body", cardio: "Run", yoga: "Yoga", other: "Activity" }[v], sub: "", kind: v === "full" ? "gym" : v, items: [] })); }
+    new(e) { const v = e.dataset.v; put(fromPlan({ id: "", day: 0, title: { gym: "Gym session", full: "Full body", cardio: "Run", ride: "Cycle", yoga: "Yoga", other: "Activity" }[v], sub: "", kind: { full: "gym", ride: "cardio" }[v] || v, items: [] })); }
   });
   function put(s) {
     s.day = cur === mondayOf(today()) ? (new Date().getDay() + 6) % 7 : 0; s.moved = true;
@@ -139,9 +139,9 @@ function sessionScreen() {
   const fin = `<button class="btn" data-a="finish">${s.done ? "Mark as not done" : "Finish session"}</button>`;
   if (s.kind === "yoga") {
     const pick = (n, label, list) => `<label class="f grow">${label}<select data-n="${n}"><option value="">Choose</option>${list.map(v => `<option${v === s[n] ? " selected" : ""}>${v}</option>`).join("")}</select></label>`;
-    return head + `<div class="card"><div class="row">${pick("yt", "Type of yoga", YOGA)}${pick("yl", "Intensity", LEVELS)}</div><label class="f">Time, minutes<input data-n="min" inputmode="decimal" value="${esc(s.min)}"></label>${note}</div>` + fin;
+    return head + `<div class="card">${act(s)}<div class="row">${pick("yt", "Type of yoga", YOGA)}${pick("yl", "Intensity", LEVELS)}</div><label class="f">Time, minutes<input data-n="min" inputmode="decimal" value="${esc(s.min)}"></label>${note}</div>` + fin;
   }
-  if (s.kind !== "gym") return head + `<div class="card"><div class="row"><label class="f grow">Distance, km<input data-n="km" inputmode="decimal" value="${esc(s.km)}"></label><label class="f grow">Time, minutes<input data-n="min" inputmode="decimal" value="${esc(s.min)}"></label></div><p id="pace" class="mut">${pace(s)}</p>${note}</div>` + fin;
+  if (s.kind !== "gym") return head + `<div class="card">${act(s)}<div class="row"><label class="f grow">Distance, km<input data-n="km" inputmode="decimal" value="${esc(s.km)}"></label><label class="f grow">Time, minutes<input data-n="min" inputmode="decimal" value="${esc(s.min)}"></label></div><p id="pace" class="mut">${pace(s)}</p>${note}</div>` + fin;
   return head + s.items.map((it, i) => {
     const last = lastTime(it.x, date, s.id), bw = (S.ex[it.x] || {}).bw;
     return `<section class="card ex" data-i="${i}"><div class="row"><button data-a="xmenu" tabindex="-1" aria-hidden="true">${slo(it.x)}</button><div class="grow"><h3>${esc(exName(it.x))}</h3><p class="last">${it.reps ? "Aim for " + esc(it.reps) + " reps" : "No rep target"}${last ? `<br>Last time, ${fmt(last.d)}: <b>${short(last.sets)}</b>` : ""}</p></div>
@@ -452,7 +452,7 @@ document.addEventListener("click", e => {
 view.addEventListener("input", e => {
   const t = e.target, d = t.dataset;
   if (d.f) { const it = found().items[at(t)], s = it.sets[+t.closest(".set").dataset.j]; touch(R.a); s[d.f] = t.value.trim(); if (d.f === "r") s.d = num(s.r) > 0; t.closest(".set").querySelector(".ok").setAttribute("aria-pressed", !!counts(s)); commit(); }
-  else if (d.n) { const s = found(); touch(R.a); s[d.n] = t.value; if ($("#pace")) $("#pace").textContent = pace(s); commit(); }
+  else if (d.n) { const s = found(); touch(R.a); s[d.n] = t.value; if ($("#pace")) $("#pace").textContent = pace(s); if (d.n === "yt") $(".act").outerHTML = act(s); commit(); }
   else if ("pr" in d) { plan().items[at(t)].reps = t.value.trim(); planChanged(plan().id); commit(); }
   else if (d.p && d.p !== "kind") { plan()[d.p] = t.value; planChanged(plan().id); commit(); }
 });

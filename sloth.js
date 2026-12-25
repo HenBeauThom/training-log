@@ -9,8 +9,8 @@
      The far arm and leg copy the near ones unless given as r2, a2, A2, f2, L2.
    Angles for limbs: 0 hangs down, 90 points right, 180 up. In front view, x is mirrored for the other side.
    A move is a function of the equipment letter (EQUIP in catalog.js) giving:
-     p poses, played to and fro   hold what the hands carry   from where a cable or band starts   back/fore scenery */
-const { slo, MOVES, moveFor, slothFrame, face } = (() => {
+     p poses, played to and fro (round: played as a loop; rest: share of each step spent holding still)   hold what the hands carry   from where a cable or band starts   back/fore scenery */
+const { slo, act, MOVES, moveFor, slothFrame, face } = (() => {
 const INK = "var(--ink2)", PAD = "var(--mark)", FUR = "#A08A6C", FAR = "#7E6A50", CREAM = "#F0E3CA", PATCH = "#5E4735";
 const line = (a, b, w, c = INK) => `<path d="M${a.map(r1)}L${b.map(r1)}" stroke="${c}" stroke-width="${w}"/>`;
 const r1 = n => Math.round(n * 10) / 10;
@@ -24,7 +24,26 @@ const lie = { h: [66, 82], t: -90, f: [84, 110] }, stand = { h: [60, 77], t: 2, 
 const mix = (o, ...more) => Object.assign({}, o, ...more);
 const press = q => q === "m" ? "smith" : q;
 const carryAt = q => ({ b: [6, 4], m: [6, 4], d: [11, 9], k: [11, 9], o: [11, 9] }[q] || [30, 2]);   // squats: bar on the back, bell at the chest, or arms out
+/* Out and about: how far round a stride or pedal turn we are comes in as at. */
+const ground = at => [0, 1, 2].map(i => { const x = (i * 40 + 80 - at * 80 + 120) % 120; return line([Math.max(4, x), 118], [Math.min(116, x + 14), 118], 2, "var(--line)"); }).join("");
+const stride = (legs, arms, hips, t, s) => (q, at = 0) => ({ round: 1, s, back: ground(at), p: [0, 1, 2, 3, 4].map(i => ({ h: [58, hips[i % 2]], t, n: -t / 2, L: legs[i % 4], L2: legs[(i + 2) % 4], A: arms[(i + 2) % 4], A2: arms[i % 4] })) });
+const tyre = (x, at) => `<circle cx="${x}" cy="94" r="16" stroke="${INK}" stroke-width="3"/>` + [0, 60, 120].map(d => { const v = dir(d - at * 360); return line(add([x, 94], v, 15), add([x, 94], v, -15), 1); }).join("");
 const MOVES = {
+  run: stride([[34, 6], [16, -16], [-30, -52], [22, -80]], [[38, 128], [-4, 88], [-50, 40], [-4, 88]], [75, 77.5], 12, .9),
+  walk: stride([[24, 8], [3, -3], [-20, -34], [12, -32]], [[24, 36], [2, 12], [-24, -12], [2, 12]], [79, 77], 3, 1.5),
+  ride: (q, at = 0) => {
+    const v = dir(90 - at * 360), a = add([57, 93], v, 7), b = add([57, 93], v, -7), pose = { h: [47, 68], t: 42, n: -34, f: a, f2: b, a: [86, 64] };
+    return { round: 1, s: 1.5, p: [pose, pose], back: ground(at) + tyre(28, at) + tyre(94, at) + line([28, 94], [57, 93], 3, PAD) + line([57, 93], [48, 79], 3, PAD) + line([28, 94], [49, 81], 3, PAD) + line([49, 81], [84, 75], 3, PAD) + line([57, 93], [84, 75], 3, PAD) + line([94, 94], [82, 65], 3, PAD) + line([82, 65], [89, 64], 3) + line([41, 77], [54, 77], 5) + line(a, b, 2.4) };
+  },
+  yoga: () => ({ round: 1, rest: .45, s: 17, back: line([8, 113], [114, 113], 4, PAD), p: [
+    { h: [54, 77], t: -3, n: 0, f: [54, 110], f2: [56, 110], a: [74, 15], a2: [72, 14] },
+    { h: [46, 77], t: 112, n: 0, f: [50, 110], f2: [52, 110], a: [66, 110], a2: [66, 110] },
+    { h: [52, 91], t: 63, n: -38, f: [22, 106], f2: [24, 106], a: [80, 110], a2: [80, 110] },
+    { h: [48, 102], t: 36, n: -30, f: [16, 108], f2: [18, 108], a: [74, 110], a2: [74, 110] },
+    { h: [52, 76], t: 108, n: -30, f: [42, 109], f2: [44, 109], a: [106, 110], a2: [106, 110] },
+    { h: [54, 88], t: 0, n: 0, f: [79, 110], f2: [28, 109], a: [92, 57], a2: [14, 57] },
+    { h: [54, 77], t: -3, n: 0, f: [54, 110], f2: [56, 110], a: [74, 15], a2: [72, 14] }] }),
+  calm: () => ({ front: 1, s: 7, back: line([14, 113], [106, 113], 4, PAD), p: [{ h: [60, 98], L: [72, -76], A: [38, 8] }, { h: [60, 97], u: 1, L: [72, -76], A: [100, 110] }, { h: [60, 97], u: 2, L: [72, -76], A: [160, 192] }] }),
   squat: q => ({ p: [mix(stand, { t: 6, r: carryAt(q) }), { h: [46, 96], t: 36, n: -22, f: [58, 110], r: carryAt(q) }], hold: q === "b" ? "back" : q === "m" ? "smithback" : q }),
   wallsit: () => ({ p: [{ h: [44, 92], t: 0, f: [61, 110], r: [16, 22] }, { h: [44, 93], t: 0, f: [61, 110], r: [16, 23] }], back: line([33, 30], [33, 111], 4) }),
   lunge: q => ({ p: [{ h: [56, 79], t: 3, f: [70, 110], f2: [42, 109], r: q === "b" || q === "m" ? [5, 4] : [2, 36] }, { h: [55, 95], t: 5, f: [72, 110], f2: [36, 109], r: q === "b" || q === "m" ? [5, 4] : [2, 36] }], hold: q === "b" ? "back" : q === "m" ? "smithback" : q, both: 1 }),
@@ -121,6 +140,9 @@ const MATCH = [
 const USUAL = { Chest: "bench", Back: "row", Shoulders: "ohp", Biceps: "curl", Triceps: "pushdown", Quads: "squat", Hamstrings: "hinge", Glutes: "bridge", Calves: "calf", Core: "crunch", Other: "jump" };
 function moveFor(name, muscle) { const n = name.toLowerCase(), m = MATCH.find(([, re]) => re.test(n)); return m ? m[0] : USUAL[muscle] || "jump"; }
 
+/* Sessions without exercises: yoga by its type, the rest by the name. Nothing for an activity we have no move for. */
+const actFor = s => s.kind === "yoga" ? (/yin|restor|kundalini/i.test(s.yt || s.title) ? "calm" : "yoga") : /cycl|\bbik(e|ing)|\brid(e|ing)|\bspin|peloton/i.test(s.title) ? "ride" : /walk|hik(e|ing)/i.test(s.title) ? "walk" : s.kind === "cardio" || /\b(run|jog)/i.test(s.title) ? "run" : "";
+
 /* ---------- drawing ---------- */
 const rad = d => d * Math.PI / 180, dir = d => [Math.sin(rad(d)), Math.cos(rad(d))], add = (p, d, n) => [p[0] + d[0] * n, p[1] + d[1] * n];
 function reach(from, to, len, side) {                          // middle joint and end of a two-part limb
@@ -159,8 +181,9 @@ function kit(hold, p, front) {                                 // what one hand 
 
 /* One frame. at runs 0 to 1 from the first pose to the last. */
 function slothFrame(id, q, at, blink) {
-  const M = MOVES[id](q), n = M.p.length - 1, i = Math.min(n - 1, Math.floor(at * n)), P = M.p[i], N = M.p[i + 1], pose = {};
-  for (const key in P) pose[key] = key in N ? between(P[key], N[key], at * n - i) : P[key];
+  const M = MOVES[id](q, at), n = M.p.length - 1, i = Math.min(n - 1, Math.floor(at * n)), P = M.p[i], N = M.p[i + 1], pose = {};
+  let f = at * n - i; if (M.rest) { f = Math.max(0, (f - M.rest) / (1 - M.rest)); f = f * f * (3 - 2 * f); }
+  for (const key in P) pose[key] = key in N ? between(P[key], N[key], f) : P[key];
   /* poses that place a limb in different ways: work both out, then blend the joints */
   const solve = o => {
     const side = M.front, tilt = [Math.sin(rad(o.t || 0)), -Math.cos(rad(o.t || 0))], S0 = add(o.h, tilt, 30 + (o.u || 0)), out = { h: o.h, s: S0, t: o.t || 0, n: o.n || 0 };
@@ -183,7 +206,7 @@ function slothFrame(id, q, at, blink) {
   const same = ["r", "a", "A", "f", "L", "r2", "A2", "L2", "f2"].every(k => (k in P) === (k in N));
   let J;
   if (same) J = solve(pose);
-  else { const a = solve(P), b = solve(N), blend = (x, y) => typeof x === "number" ? between(x, y, at * n - i) : Array.isArray(x) ? x.map((v, j) => blend(v, y[j])) : Object.fromEntries(Object.keys(x).map(k => [k, blend(x[k], y[k])])); J = blend(a, b); }
+  else { const a = solve(P), b = solve(N), blend = (x, y) => typeof x === "number" ? between(x, y, f) : Array.isArray(x) ? x.map((v, j) => blend(v, y[j])) : Object.fromEntries(Object.keys(x).map(k => [k, blend(x[k], y[k])])); J = blend(a, b); }
 
   const F = M.front, hold = M.hold || "w", ends = [J.near.arm[1], J.far.arm[1]];
   const foot = (l, hp, col) => {
@@ -222,10 +245,11 @@ function slothFrame(id, q, at, blink) {
 
 /* ---------- on the page: <span class="slo" data-m="move" data-q="equipment"> fills itself when it comes into view ---------- */
 const slo = (x, cls = "", still) => { const e = S.ex[x] || CATALOG[x] || { n: "", m: "" }; return `<span class="slo ${cls}" aria-hidden="true" data-m="${moveFor(e.n, e.m)}" data-q="${esc(equip(x))}"${still ? " data-still" : ""}></span>`; };
+const act = s => { const m = actFor(s); return m ? `<span class="slo big-slo act" aria-hidden="true" data-m="${m}" data-q=""></span>` : ""; };
 const inView = new Set(), calm = matchMedia("(prefers-reduced-motion:reduce)");
 function paint(el, now) {
-  const m = el.dataset.m, still = "still" in el.dataset || calm.matches, secs = (MOVES[m](el.dataset.q).s || 2.6) * 1000;
-  const at = still ? .72 : (1 - Math.cos(now / secs * Math.PI * 2)) / 2;
+  const m = el.dataset.m, still = "still" in el.dataset || calm.matches, M = MOVES[m](el.dataset.q), secs = (M.s || 2.6) * 1000;
+  const at = still ? .72 : M.round ? now / secs % 1 : (1 - Math.cos(now / secs * Math.PI * 2)) / 2;
   el.innerHTML = `<svg viewBox="-4 -8 128 128" fill="none" stroke-linecap="round" stroke-linejoin="round">${slothFrame(m, el.dataset.q, at, !still && now % 4200 < 160)}</svg>`;
 }
 const eye = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { if (!e.target.firstChild) paint(e.target, performance.now()); if (!("still" in e.target.dataset)) inView.add(e.target); } else inView.delete(e.target); }, { rootMargin: "80px" });
@@ -238,5 +262,5 @@ const loop = now => {
   for (const el of inView) if (!el.isConnected) { inView.delete(el); eye.unobserve(el); } else if (!sheetEl.open || sheetEl.contains(el)) paint(el, now);
 };
 addEventListener("DOMContentLoaded", () => requestAnimationFrame(loop));      // app.js has run by then
-return { slo, MOVES, moveFor, slothFrame, face };
+return { slo, act, MOVES, moveFor, slothFrame, face };
 })();
