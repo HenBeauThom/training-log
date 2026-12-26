@@ -136,6 +136,8 @@ function isBest(x, set, k, sid, date) {
   if (S.ex[x].bw) return old.every(o => num(set.w) > num(o.w) || (num(set.w) === num(o.w) && num(set.r) > num(o.r)));
   return e1rm(set) > maxOf(old, e1rm) + .01;
 }
+/* how strong a set is, for ranking sets of one exercise */
+const strength = (x, s) => S.ex[x].bw ? num(s.w) * 1000 + num(s.r) : e1rm(s);
 const lastTime = (x, date, sid) => history(x).filter(h => h.d <= date && h.sid !== sid).pop();
 
 const offOn = d => S.off.find(f => f.from <= d && d <= f.to);

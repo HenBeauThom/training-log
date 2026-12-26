@@ -126,6 +126,13 @@ dialog h2{margin:0 0 12px}
 
 .day{display:grid;grid-template-columns:112px 1fr;align-items:center;margin-bottom:8px;font-weight:700}.day select{font-size:16px}
 
+/* the coach: never in the way of a tap */
+#coach{position:fixed;z-index:7;left:12px;right:12px;bottom:calc(var(--low) + 82px);max-width:576px;margin:0 auto;pointer-events:none;background:var(--glass) center/cover;border:3px solid var(--frame);border-radius:24px;min-height:104px;padding:12px 164px 12px 12px;display:flex;align-items:center;
+  transform:translateY(130%);opacity:0;transition:transform .38s cubic-bezier(.2,1.3,.5,1),opacity .2s}
+#coach.up{bottom:calc(var(--low) + 150px)}#coach.in{transform:none;opacity:1}
+#coach div{background:var(--card);border-radius:16px;padding:7px 14px 10px}#coach b{display:block;font:400 28px/1.1 var(--serif)}#coach span{font-weight:600;font-size:15px;line-height:1.25;display:block}
+#coach svg{position:absolute;right:4px;bottom:0;width:164px;height:180px}
+
 /* choosing a skin */
 .skins{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 12px}
 .skins button{background:var(--glass) center/cover;color:var(--ink);border-radius:18px;padding:12px 0 10px;box-shadow:inset 0 0 0 1px var(--line)}

@@ -182,7 +182,7 @@ function newBests(from) {
   const out = [];
   for (const x in S.ex) {
     if ((CATALOG[x] || {}).warm) continue;
-    const bw = S.ex[x].bw, score = s => bw ? num(s.w) * 1000 + num(s.r) : e1rm(s); let top = 0, hit = null;
+    const score = s => strength(x, s); let top = 0, hit = null;
     for (const h of history(x)) {
       const s = h.sets.reduce((a, b) => score(b) > score(a) ? b : a);
       if (top && score(s) > top + .01) hit = { n: S.ex[x].n.slice(0, 60), d: h.d };

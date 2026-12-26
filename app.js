@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = 19;                                        // keep in step with VERSION in sw.js
+const APP_VERSION = 20;                                        // keep in step with VERSION in sw.js
 const $ = (q, el = document) => el.querySelector(q);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const view = $("#view"), sheetEl = $("#sheet");
@@ -285,6 +285,32 @@ function beep() {
   if (!audio || !S.set.sound) return;
   [0, .25].forEach(t => { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = 880; g.gain.value = .15; o.connect(g).connect(audio.destination); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + .15); });
 }
+/* ---------- the coach comes out for a new best ---------- */
+const praised = {};                                           // the strongest set he has already cheered, per exercise and session
+function praise(it, t) {
+  const s = found(), key = s.id + it.x, now = strength(it.x, t);
+  if (!isBest(it.x, t, R.a, s.id, plus(R.a, s.day))) return;
+  if (now <= (praised[key] || 0) || it.sets.some(o => o !== t && counts(o) && strength(it.x, o) >= now)) return;
+  praised[key] = now; coach(exName(it.x));
+}
+function coach(name) {
+  let box = $("#coach"); if (box) box.remove();
+  box = document.createElement("div"); box.id = "coach"; box.setAttribute("role", "status");
+  box.innerHTML = `<div><b>New PR!</b><span>${esc(name)}</span></div><svg viewBox="8 4 100 110" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg>`;
+  document.body.append(box);
+  const svg = $("svg", box), start = performance.now(), vv = window.visualViewport;
+  const step = () => {
+    if (!box.isConnected) return;
+    const sec = (performance.now() - start) / 1000, keys = vv ? innerHeight - vv.height - vv.offsetTop : 0;
+    box.style.bottom = keys > 90 ? keys + 8 + "px" : "";                       // stay above the keyboard
+    box.classList.toggle("up", !$("#timer").hidden); box.classList.toggle("in", sec < 5.3);
+    svg.innerHTML = coachFrame(calm.matches ? 4.4 : sec);
+    if (sec > 5.8) return box.remove();
+    calm.matches ? setTimeout(step, 250) : requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 /* keep the screen on during a workout, where the browser allows it */
 let lock = null;
 async function awake() {
@@ -425,7 +451,7 @@ const ACT = {
       t.d = true; restAfter(it.x);
     }
     commit(); render();
-    if (t.d && isBest(it.x, t, R.a, s.id, plus(R.a, s.day))) toast("New best on " + exName(it.x));
+    praise(it, t);
   },
   addset(e) { const it = found().items[at(e)], l = it.sets[it.sets.length - 1]; touch(R.a); it.sets.push({ w: l ? l.w : "", r: "", d: false }); commit(); render(); },
   cutset(e) { touch(R.a); found().items[at(e)].sets.pop(); commit(); render(); },
@@ -482,7 +508,8 @@ view.addEventListener("input", e => {
 view.addEventListener("change", e => {
   const t = e.target;
   if (t.dataset.f === "r" && typed) {
-    const me = typed, s = found(); t.defaultValue = t.value;
+    const me = typed, s = found(), it = s.items[at(t)]; t.defaultValue = t.value;
+    if (it && it.sets.includes(me.t)) praise(it, me.t);
     if (R.a === mondayOf(today()) && !s.done) restTyped();
     setTimeout(() => { if (typed === me) typed = null; }, 600);
   }

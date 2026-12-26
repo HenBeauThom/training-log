@@ -10,7 +10,7 @@
    Angles for limbs: 0 hangs down, 90 points right, 180 up. In front view, x is mirrored for the other side.
    A move is a function of the equipment letter (EQUIP in catalog.js) giving:
      p poses, played to and fro (round: played as a loop; rest: share of each step spent holding still)   hold what the hands carry   from where a cable or band starts   back/fore scenery */
-const { slo, act, MOVES, moveFor, slothFrame, face } = (() => {
+const { slo, act, MOVES, moveFor, slothFrame, face, coachFrame, calm } = (() => {
 const INK = "var(--ink2)", PAD = "var(--mark)", FUR = "#A08A6C", FAR = "#7E6A50", CREAM = "#F0E3CA", PATCH = "#5E4735";
 const line = (a, b, w, c = INK) => `<path d="M${a.map(r1)}L${b.map(r1)}" stroke="${c}" stroke-width="${w}"/>`;
 const r1 = n => Math.round(n * 10) / 10;
@@ -249,6 +249,29 @@ function slothFrame(id, q, at, blink) {
     : far + arm(J.far, FAR) + leg(J.far, FAR) + kitBack + neck + body + leg(J.near, FUR) + head + kitFore + (hold === "back" ? "" : near) + arm(J.near, FUR));
 }
 
+/* The coach, for a new best. s is seconds: whistle until 1.4, clipboard until 3.2, then a thumbs up. */
+function coachFrame(s) {
+  const ease = (a, b) => { const f = Math.max(0, Math.min(1, (s - a) / (b - a))); return f * f * (3 - 2 * f); }, wave = n => Math.sin(s * n);
+  const page = Math.max(0, Math.min(2.999, (s - 1.75) / .45)), row = Math.floor(page), along = s < 1.75 ? 0 : s > 3.1 ? 1 : page % 1;
+  const lip = [70, 52], pen = [36 + along * 14 + row * .8, 66 + row * 5.5 + wave(40) * .8], up = [92, 50 + wave(9) * 1.2 * ease(3.5, 3.7)];
+  let hand = between([79, 91], lip, ease(.25, .5)); hand = between(hand, pen, ease(1.35, 1.7)); hand = between(hand, up, ease(3.15, 3.5));
+  const blow = s > .55 && s < 1.35, write = s >= 1.5 && s < 3.2, thumb = ease(3.3, 3.55), whistle = between([60, 70], [60, 50.5], Math.min(ease(.25, .5), 1 - ease(1.35, 1.6)));
+  const cap = "var(--tick)", ink = "var(--frame)", R = [67.5, 56], L = [52.5, 56], arm = reach(R, hand, 19, -1), far = reach(L, [35, 78], 19, 1), W = whistle.map(r1);
+  const leg = x => limb([60 + x * 4.5, 84], [60 + x * 6, 97], [60 + x * 6.5, 110], 6.4, FUR) + line([60 + x * 6.5, 110], [60 + x * 11.5, 111], 5, FUR);
+  const notes = [0, 1, 2].map(i => i > row || s < 1.75 ? "" : line([36 + i * .8, 66 + i * 5.5], [36 + i * .8 + 14 * (i < row ? 1 : along), 66 + i * 5.5], 1.8, "#4A4A55")).join("");
+  const puff = blow ? [[-1, -.5], [-1, -.05], [-.9, .4], [1, .75]].map(([x, y], i) => { const d = 16 + (s * 26 + i * 3) % 7; return line([60 + x * d, 52 + y * d], [60 + x * (d + 5), 52 + y * (d + 5)], 2, ink); }).join("") : "";
+  const toot = `<path d="M${W[0] - 1} ${W[1] - 2.4}h7.5v3.2h-3.4a3.8 3.8 0 1 1 -4.1 -3.2Z" fill="#F5B82E" stroke="${ink}" stroke-width="1.1"/>`;
+  return leg(-1) + leg(1) + line([60, 84], [60, 56], 19, FUR) + line([60, 81], [60, 65], 8, CREAM) + line([60, 56], [60, 42], 7, FUR)
+    + `<g transform="translate(60 ${r1(39 + (blow ? wave(45) * .4 : 0))}) rotate(${r1(write ? -7 : thumb * 5)}) scale(1.22)">${face(0, s > 3.6 && s < 3.95 || s > 2.3 && s < 2.42)}
+      <path d="M-12.6 -4.6Q-12.4 -15 0 -15T12.6 -4.6Q0 -8.4 -12.6 -4.6Z" fill="${cap}" stroke="${ink}" stroke-width="1.2"/><path d="M-13.4 -4.4Q0 -10 13.4 -4.4Q15.6 -2.6 13.6 -2.2Q0 -6.4 -13.6 -2.2Q-15.6 -2.6 -13.4 -4.4Z" fill="${ink}"/><circle cy="-15" r="1.3" fill="${ink}"/></g>`
+    + `<path d="M54.5 56L${W}L65.5 56" stroke="${ink}" stroke-width="1.6"/>` + (blow ? "" : toot) + puff
+    + limb(L, far[0], far[1], 5.8, FUR)
+    + `<g transform="rotate(-6 43 72)"><rect x="29" y="55" width="28" height="34" rx="3" fill="#A9713F" stroke="${ink}" stroke-width="1.6"/><rect x="32" y="60" width="22" height="26" rx="1" fill="#fff"/><rect x="38" y="52.5" width="10" height="5.5" rx="2" fill="${ink}"/></g>` + notes + claws([32, 80], [27, 77])
+    + limb(R, arm[0], arm[1], 5.8, FUR) + (thumb > .3
+      ? `<g transform="translate(${hand.map(r1)}) scale(${r1(.6 + thumb * .5)})"><path d="M-1.5 -2Q-3 -8 -1.4 -11.5" stroke="${CREAM}" stroke-width="4.4"/><rect x="-6" y="-4.5" width="11.5" height="11" rx="4.5" fill="${CREAM}"/><path d="M1 -1.4h4M1 1.6h4M1 4.4h3.4" stroke="${FAR}" stroke-width="1"/></g>`
+      : claws(arm[1], arm[0]) + (write ? line(hand, [hand[0] + 7, hand[1] - 11], 2.6, "#F5B82E") + line(hand, [hand[0] + 1, hand[1] - 1.6], 2, ink) : "")) + (blow ? toot : "");
+}
+
 /* ---------- on the page: <span class="slo" data-m="move" data-q="equipment"> fills itself when it comes into view ---------- */
 const slo = (x, cls = "", still) => { const e = S.ex[x] || CATALOG[x] || { n: "", m: "" }; return `<span class="slo ${cls}" aria-hidden="true" data-m="${moveFor(e.n, e.m)}" data-q="${esc(equip(x))}"${still ? " data-still" : ""}></span>`; };
 const act = s => { const m = actFor(s); return m ? `<span class="slo big-slo act" aria-hidden="true" data-m="${m}" data-q=""></span>` : ""; };
@@ -268,5 +291,5 @@ const loop = now => {
   for (const el of inView) if (!el.isConnected) { inView.delete(el); eye.unobserve(el); } else if (!sheetEl.open || sheetEl.contains(el)) paint(el, now);
 };
 addEventListener("DOMContentLoaded", () => requestAnimationFrame(loop));      // app.js has run by then
-return { slo, act, MOVES, moveFor, slothFrame, face };
+return { slo, act, MOVES, moveFor, slothFrame, face, coachFrame, calm };
 })();
