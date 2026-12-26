@@ -19,11 +19,11 @@ const STEPS_URL = k => `https://firestore.googleapis.com/v1/projects/${FIREBASE.
 const CKEY = KEY + ".cloud";
 let C = blankC();
 try { const c = JSON.parse(localStorage.getItem(CKEY)); if (c && c.uid && c.base && c.mt) C = c; } catch (e) { }
-function blankC() { return { uid: "", base: {}, mt: {}, board: "" }; }
+function blankC() { return { uid: "", base: {}, mt: {} }; }
 const keepC = () => { try { localStorage.setItem(CKEY, JSON.stringify(C)); } catch (e) { } };
 
 let auth = null, db = null, me = null, ready = false, trouble = "", waiting = 0;
-let remote = {}, sent = {}, seen = null, crew = {}, stops = [], stepStop = null, stepKey = "", soon = 0, later = 0;
+let remote = {}, sent = {}, seen = null, crew = {}, crewIn = false, stops = [], stepStop = null, stepKey = "", soon = 0, later = 0;
 
 /* ---------- the log as parts ---------- */
 const PARTS = ["ex", "plan", "set", "body", "off", "steps"];
@@ -99,9 +99,13 @@ function listen() {
     if (!q.metadata.fromCache) { ready = true; trouble = ""; }
     reconcile();
   }, failed));
-  stops.push(db.collection("board").onSnapshot(q => { crew = {}; q.forEach(d => { crew[d.id] = d.data(); }); if (R.tab === "progress" && ui.seg === "Group" && !busy()) render(); }, () => { }));
+  stops.push(db.collection("board").onSnapshot({ includeMetadataChanges: true }, q => {
+    crew = {}; q.forEach(d => { crew[d.id] = d.data(); });
+    if (!crewIn && !q.metadata.fromCache) { crewIn = true; if (ready) reconcile(); }
+    if (R.tab === "progress" && ui.seg === "Group" && !busy()) render();
+  }, () => { }));
 }
-function stopAll() { stops.forEach(f => f()); stops = []; if (stepStop) stepStop(); stepStop = null; stepKey = ""; remote = {}; sent = {}; ready = false; crew = {}; clearTimeout(later); }
+function stopAll() { stops.forEach(f => f()); stops = []; if (stepStop) stepStop(); stepStop = null; stepKey = ""; remote = {}; sent = {}; ready = false; crew = {}; crewIn = false; clearTimeout(later); }
 
 /* First time this account is used on this phone: decide which log to keep. */
 async function firstTime() {
@@ -189,14 +193,16 @@ function newBests(from) {
   return out.sort((a, b) => a.d < b.d ? 1 : -1).slice(0, 8);
 }
 const weekSteps = k => DAYS.reduce((t, _, i) => t + (S.steps[plus(k, i)] || 0), 0);
+const same = (a, b) => a === b || !!a && !!b && typeof a === "object" && typeof b === "object" && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(k => same(a[k], b[k]));
+/* Compared with what the group really has, never with a memory of having sent it: the app may have been closed before it got there. */
 function tellGroup() {
+  if (!crewIn) return;
   const now = mondayOf(today()), weeks = {};
   for (let i = 0, k = now; i < 4; i++, k = plus(k, -7)) { const w = week(k); weeks[k] = { done: w.s.filter(s => s.done).length, of: w.s.length, steps: weekSteps(k) }; }
   if (S.set.face) weeks.face = headOf(S.set.face);             // in here because the published rules allow no other field
-  const b = { name: (S.set.name || "").slice(0, 30), weeks, bests: newBests(plus(now, -7)) }, j = JSON.stringify(b), who = me.uid;
-  if (j === C.board) return;
-  const was = C.board; C.board = j;
-  db.doc("board/" + who).set(b).catch(() => { if (C.board === j) C.board = was; });
+  const b = { name: (S.set.name || "").slice(0, 30), weeks, bests: newBests(plus(now, -7)) };
+  if (same(b, crew[me.uid])) return;
+  db.doc("board/" + me.uid).set(b).catch(() => { });           // refused or lost: the next look puts it right
 }
 function groupView() {
   if (!C.uid) return `<div class="card"><h3>See how your group is doing</h3><p class="mut">Sign in to compare sessions, steps and new bests. Your weights, notes, bodyweight and time off stay private, apart from the sets that are new bests.</p><button class="btn" data-a="signin">Sign in</button></div>`;
