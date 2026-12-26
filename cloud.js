@@ -3,7 +3,7 @@
    everything runs without signal or an account; this file keeps it level with the account's copy.
 
    users/{uid}/data/{part}      one part of the log as JSON text {j, t}: ex, plan, set, body, off, steps, w-<monday>
-   board/{uid}                  what the group sees: {name, weeks: {monday: {done, of, steps}}, bests: [{n, s, d}]}
+   board/{uid}                  what the group sees: {name, weeks: {monday: {done, of, steps}}, bests: [{n, d}]}, exercise and day only
    steps/{key}                  {uid}: whose steps key it is
    steps/{key}/days/{date_n}    dropped off by the iPhone Shortcut, read into the log, then removed
 
@@ -185,7 +185,7 @@ function newBests(from) {
     const bw = S.ex[x].bw, score = s => bw ? num(s.w) * 1000 + num(s.r) : e1rm(s); let top = 0, hit = null;
     for (const h of history(x)) {
       const s = h.sets.reduce((a, b) => score(b) > score(a) ? b : a);
-      if (top && score(s) > top + .01) hit = { n: S.ex[x].n.slice(0, 60), s: (num(s.w) ? num(s.w) + " kg × " : "") + num(s.r) + (num(s.w) ? "" : " " + unit(x)), d: h.d };
+      if (top && score(s) > top + .01) hit = { n: S.ex[x].n.slice(0, 60), d: h.d };
       top = Math.max(top, score(s));
     }
     if (hit && hit.d >= from) out.push(hit);
@@ -205,13 +205,13 @@ function tellGroup() {
   db.doc("board/" + me.uid).set(b).catch(() => { });           // refused or lost: the next look puts it right
 }
 function groupView() {
-  if (!C.uid) return `<div class="card"><h3>See how your group is doing</h3><p class="mut">Sign in to compare sessions, steps and new bests. Your weights, notes, bodyweight and time off stay private, apart from the sets that are new bests.</p><button class="btn" data-a="signin">Sign in</button></div>`;
+  if (!C.uid) return `<div class="card"><h3>See how your group is doing</h3><p class="mut">Sign in to compare sessions, steps and new bests. Your weights, reps, notes, bodyweight and time off stay private.</p><button class="btn" data-a="signin">Sign in</button></div>`;
   const k = ui.gw ? plus(mondayOf(today()), -7) : mondayOf(today()), by = ui.by || "done";
   const rows = Object.keys(crew).map(u => ({ u, n: String(crew[u].name || "No name yet"), w: (crew[u].weeks || {})[k] || {}, f: (crew[u].weeks || {}).face, b: Array.isArray(crew[u].bests) ? crew[u].bests : [] })).sort((a, b) => num(b.w[by]) - num(a.w[by]) || a.n.localeCompare(b.n));
   const top = Math.max(1, ...rows.map(r => num(r.w[by]))), bests = rows.flatMap(r => r.b.map(b => ({ n: r.n, f: r.f, b }))).filter(x => /^\d{4}-\d\d-\d\d$/.test(x.b.d)).sort((a, b) => a.b.d < b.b.d ? 1 : -1).slice(0, 15);
   return chips("gw", [[0, "This week"], [1, "Last week"]], ui.gw ? 1 : 0, true) + `<div class="card">${chips("by", [["done", "Sessions"], ["steps", "Steps"]], by, true)}
     ${rows.map(r => `<div class="gr"><div class="row"><b class="grow">${esc(r.n)}${r.u === C.uid ? ` <span class="mut">you</span>` : ""}</b><span class="val">${by === "done" ? num(r.w.done) + " of " + num(r.w.of) : num(r.w.steps).toLocaleString()}</span></div><div class="track" style="--p:${Math.min(1, num(r.w[by]) / top)}"><i></i>${headPic(r.f)}</div></div>`).join("") || `<p class="mut">Loading. This needs signal.</p>`}${S.set.face ? "" : `<button class="btn sec" data-a="heads">Choose your head</button>`}</div>
-    <h2>New bests</h2><div class="card list">${bests.map(({ n, f, b }) => `<div class="li">${headPic(f)}<span class="grow"><b>${esc(b.n)}</b><small>${esc(n)}, ${fmt(b.d)}</small></span><span class="val">${esc(b.s)}</span></div>`).join("") || `<p class="mut" style="padding:12px 0">None in the last two weeks.</p>`}</div>`;
+    <h2>New bests</h2><div class="card list">${bests.map(({ n, f, b }) => `<div class="li">${headPic(f)}<span class="grow"><b>${esc(b.n)}</b><small>${esc(n)}, ${fmt(b.d)}</small></span><span class="val">PR achieved</span></div>`).join("") || `<p class="mut" style="padding:12px 0">None in the last two weeks.</p>`}</div>`;
 }
 
 /* ---------- steps from the iPhone Shortcut ---------- */

@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = 18;                                        // keep in step with VERSION in sw.js
+const APP_VERSION = 19;                                        // keep in step with VERSION in sw.js
 const $ = (q, el = document) => el.querySelector(q);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const view = $("#view"), sheetEl = $("#sheet");
