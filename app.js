@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = 23;                                        // keep in step with VERSION in sw.js
+const APP_VERSION = 24;                                        // keep in step with VERSION in sw.js
 const $ = (q, el = document) => el.querySelector(q);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const view = $("#view"), sheetEl = $("#sheet");
@@ -68,7 +68,7 @@ function weekScreen() {
   /* This week opens on today. Days already gone are still there, underneath. */
   const now0 = cur === now ? DAYS.findIndex((_, d) => plus(cur, d) === today()) : 0, all = DAYS.map((_, d) => d);
   const days = fresh ? "" : cur !== now ? all.map(day).join("") : day(now0) + groupCard() + all.slice(now0 + 1).map(day).join("") + (now0 ? `<h2 class="past">Earlier this week</h2>` + all.slice(0, now0).map(day).join("") : "");
-  return `<header class="glass home"><div class="brand"><img src="icons/${skinOf(S.set)}-180.png" alt="" width="52" height="52"><div><h1>Sloth Fitness</h1><p>Slow and steady gets strong</p></div></div>${fresh ? "" : `<section class="hero"><div class="row"><button class="ic" data-a="wk" data-v="-7" aria-label="Previous week">‹</button><div class="range">${fmt(cur)} to ${fmt(plus(cur, 6))}</div><button class="ic" data-a="wk" data-v="7" aria-label="Next week">›</button></div>
+  return `<header class="glass home"><div class="brand"><img src="icons/${skinOf(S.set)}-180.png" alt="" width="52" height="52"><div><h1>Sloth Fitness</h1><p>You filthy sloth, you</p></div></div>${fresh ? "" : `<section class="hero"><div class="row"><button class="ic" data-a="wk" data-v="-7" aria-label="Previous week">‹</button><div class="range">${fmt(cur)} to ${fmt(plus(cur, 6))}</div><button class="ic" data-a="wk" data-v="7" aria-label="Next week">›</button></div>
     <div class="row count"><span class="big">${done}</span><button class="of" data-a="goal" aria-label="${done} of ${goal} sessions. Change your weekly goal">${mostlyOff ? "done, with time off" : done >= goal ? "Weekly goal hit!" : `of ${goal} sessions this week`.replace(cur === now ? "" : " this week", "")}</button></div>
     <div class="dots" aria-hidden="true">${Array.from({ length: Math.max(goal, done) }, (_, i) => `<i class="${i < done ? "on" : ""}"></i>`).join("")}</div></section>`}</header>${welcome()}
     ${cur !== now ? `<button class="btn sec" data-a="now">Back to this week</button>` : ""}
