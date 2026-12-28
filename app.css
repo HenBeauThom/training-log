@@ -53,7 +53,7 @@ label.f{display:block;font-size:14px;color:var(--ink2);margin-bottom:12px}label.
 .brand p{margin:3px 0 0;font-weight:700;font-size:14px;line-height:1.2}
 .sess.go{flex-wrap:wrap;box-shadow:inset 0 0 0 3px var(--ring)}.sess.go .btn{margin:0 14px 14px}
 .nap{display:flex;align-items:center;gap:14px}.nap .slo{width:92px;height:92px}.nap h2{margin:0 0 4px}.nap p{margin:0}
-.train h1{margin-bottom:10px}.train .range{line-height:44px}
+.train .brand{margin-bottom:12px}.train h1{margin:0}.train .range{line-height:44px}
 .slim{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;background:var(--card);border-radius:99px;padding:0 16px;min-height:44px}.slim b{font-size:15px;white-space:nowrap}.slim .dots{flex:1;margin:0}.slim .dots i{height:12px}
 .today{margin:14px -8px 0;padding:1px 8px 2px;border-radius:30px;border:3px solid var(--ring);background:color-mix(in srgb,var(--tick) 16%,transparent)}.today .sess.go{box-shadow:none}.today .dh{margin-top:14px}
 .nap.rest{margin:0 0 8px;padding:8px 14px 8px 8px;color:var(--ink2);font-size:16px}.nap.rest .slo{width:58px;height:58px;border-width:2px}.hero .none{width:112px;height:112px;flex:none}.hero .ten{font-family:var(--sans);font-weight:800;font-size:min(24vw,94px);letter-spacing:-.06em}
