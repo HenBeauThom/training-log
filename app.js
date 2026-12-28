@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = 26;                                        // keep in step with VERSION in sw.js
+const APP_VERSION = 27;                                        // keep in step with VERSION in sw.js
 const $ = (q, el = document) => el.querySelector(q);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const view = $("#view"), sheetEl = $("#sheet");
@@ -59,10 +59,10 @@ function weekScreen() {
   const goal = goalOf(), fresh = !S.plan.length && !w.s.length;
   const day = d => {
     const date = plus(cur, d), here = w.s.filter(s => s.day === d), isToday = date === today();
-    return `<section class="${isToday ? "today" : ""}"><div class="dh${isToday ? " now" : ""}"><h2>${DAYS[d]}</h2><span class="mut">${fmt(date)}${S.steps[date] ? ", " + S.steps[date].toLocaleString() + " steps" : ""}</span>${offOn(date) ? `<button class="flag" data-a="off" data-v="${esc(offOn(date).id)}">${OFF[offOn(date).kind].join(" ")}</button>` : ""}</div>`
+    return `<section class="${isToday ? "today" : ""}"><div class="dh${isToday ? " now" : ""}${isToday || offOn(date) ? " two" : ""}"><h2>${DAYS[d]}</h2><span class="mut">${fmt(date)}${S.steps[date] ? ", " + S.steps[date].toLocaleString() + " steps" : ""}</span>${offOn(date) ? `<button class="flag" data-a="off" data-v="${esc(offOn(date).id)}">${OFF[offOn(date).kind].join(" ")}</button>` : ""}</div>`
       + (here.map(s => `<div class="card sess${isToday && !s.done ? " go" : ""}"><a href="#session/${cur}/${s.id}"><h3>${esc(s.title)}</h3><span class="mut">${esc([describe(s), s.sub].filter(Boolean).join(" · "))}</span></a>
         <button class="ic" data-a="smenu" data-v="${s.id}" aria-label="Options for ${esc(s.title)}">⋯</button>
-        <button class="tick" data-a="done" data-v="${s.id}" aria-pressed="${!!s.done}" aria-label="${esc(s.title)} done"><i></i></button>${isToday && !s.done ? startBtn(cur, s) : ""}</div>`).join("") || `<div class="card nap rest">${pal("sleep")}<h3>Rest day</h3></div>`) + `</section>`;
+        <button class="tick" data-a="done" data-v="${s.id}" aria-pressed="${!!s.done}" aria-label="${esc(s.title)} done"><i></i></button>${isToday && !s.done ? startBtn(cur, s) : ""}</div>`).join("") || `<div class="card nap rest">${pal("sleep")}<h3 class="grow">Rest day</h3><button class="chip" data-a="addsess" data-d="${d}" aria-label="Add a session on ${DAYS[d]}">+ Add session</button></div>`) + `</section>`;
   };
   return `<header class="glass train"><h1>Train</h1><div class="row"><button class="ic" data-a="wk" data-v="-7" aria-label="Previous week">‹</button><div class="range">${fmt(cur)} to ${fmt(plus(cur, 6))}</div><button class="ic" data-a="wk" data-v="7" aria-label="Next week">›</button></div>
     ${fresh ? "" : `<button class="slim" data-a="goal" aria-label="${done} of ${goal} sessions. Change your weekly goal"><b>${done} of ${goal} sessions</b>${dots(done, goal)}</button>`}</header>
@@ -80,7 +80,7 @@ function homeScreen() {
   const w = week(cur), done = w.s.filter(s => s.done).length, goal = goalOf(), steps = weekSteps(cur), fresh = !S.plan.length && !w.s.length;
   const d0 = DAYS.findIndex((_, d) => plus(cur, d) === today()), here = w.s.filter(s => s.day === d0), next = w.s.filter(s => s.day > d0 && !s.done).sort((a, b) => a.day - b.day)[0];
   const now = here.map(s => `<div class="card sess${s.done ? "" : " go"}"><a href="#session/${cur}/${s.id}"><h3>${esc(s.title)}</h3><span class="mut">${esc([s.done ? "Done" : "", describe(s), s.sub].filter(Boolean).join(" · "))}</span></a>${s.done ? `<span class="tick" aria-pressed="true"><i></i></span>` : startBtn(cur, s)}</div>`).join("")
-    || `<div class="card nap">${pal("sleep")}<div class="grow"><h3>Rest day</h3><p class="mut">${next ? `Sloths swear by them. Next up: ${esc(next.title)} on ${DAYS[next.day]}.` : "Sloths swear by them."}</p></div></div>`;
+    || `<div class="card nap">${pal("sleep")}<div class="grow"><h3>Rest day</h3><p class="mut">${next ? `Sloths swear by them. Next up: ${esc(next.title)} on ${DAYS[next.day]}.` : "Sloths swear by them."}</p><button class="chip" style="margin-top:10px" data-a="addsess" data-d="${d0}">+ Add session</button></div></div>`;
   return `<header class="glass home"><div class="brand"><img src="icons/${skinOf(S.set)}-180.png" alt="" width="52" height="52"><div><h1>Sloth Fitness</h1><p>You filthy sloth, you</p></div></div>${fresh ? "" : `<section class="hero"><div class="row count"><span class="big">${done}</span><div class="grow"><p>So far this week</p><button class="of" data-a="goal" aria-label="${done} of ${goal} sessions. Change your weekly goal">${offDays(cur) >= OFF_DAYS ? "sessions, with time off" : done >= goal ? "Weekly goal hit!" : `of ${goal} sessions`}</button>${steps ? `<button class="of" data-a="mysteps">${steps.toLocaleString()} steps</button>` : ""}</div></div>
     ${dots(done, goal)}</section>`}</header>${welcome()}
     ${fresh ? `<button class="btn sec" data-a="addsess">Or just log one session</button>` : `<div class="dh"><h2>Today</h2><span class="mut">${DAYS[d0]} ${fmt(today())}</span></div>${now}`}${groupCards()}`;
@@ -156,14 +156,16 @@ function sessionMenu(k, id) {
     }
   });
 }
-function addSession() {
-  sheet(`<h2>Add a session</h2>${S.plan.length ? `<p class="mut">From your plan</p><div class="chips">${S.plan.map(p => `<button class="chip" data-a="plan" data-v="${p.id}">${esc(p.title)}</button>`).join("")}</div>` : ""}
+function addSession(b) {
+  let day = b.dataset.d ? +b.dataset.d : cur === mondayOf(today()) ? (new Date().getDay() + 6) % 7 : 0;      // the rest day it was tapped on, or today
+  sheet(`<h2>Add a session</h2><p class="mut">Day</p>${chips("day", DAYS.map((n, i) => [i, n.slice(0, 3)]), day, true)}${S.plan.length ? `<p class="mut">From your plan</p><div class="chips">${S.plan.map(p => `<button class="chip" data-a="plan" data-v="${p.id}">${esc(p.title)}</button>`).join("")}</div>` : ""}
     <p class="mut">Something new</p><div class="chips"><button class="chip" data-a="new" data-v="gym">Gym</button><button class="chip" data-a="new" data-v="full">Full body</button><button class="chip" data-a="new" data-v="cardio">Run</button><button class="chip" data-a="new" data-v="ride">Cycle</button><button class="chip" data-a="new" data-v="yoga">Yoga</button><button class="chip" data-a="new" data-v="other">Other</button></div>`, {
+    day(e) { day = +e.dataset.v; for (const c of e.parentNode.children) c.setAttribute("aria-pressed", c === e); },
     plan(e) { put(fromPlan(S.plan.find(p => p.id === e.dataset.v))); },
     new(e) { const v = e.dataset.v; put(fromPlan({ id: "", day: 0, title: { gym: "Gym session", full: "Full body", cardio: "Run", ride: "Cycle", yoga: "Yoga", other: "Activity" }[v], sub: "", kind: { full: "gym", ride: "cardio" }[v] || v, items: [] })); }
   });
   function put(s) {
-    s.day = cur === mondayOf(today()) ? (new Date().getDay() + 6) % 7 : 0; s.moved = true;
+    s.day = day; s.moved = true;
     if (!s.items.length && s.kind === "gym") s.custom = true;
     touch(cur).s.push(s); commit(); location.hash = `session/${cur}/${s.id}`;
   }
