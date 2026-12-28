@@ -125,8 +125,14 @@ const METRICS = {
 const timed = x => !!(S.ex[x] || CATALOG[x] || {}).min, unit = x => timed(x) ? "min" : "reps";
 /* The check on minutes leaves alone an exercise someone made themselves, in weight and reps, under the same name. */
 const isWarm = x => !!(CATALOG[x] || {}).warm && timed(x);
-const firstItem = x => isWarm(x) ? { x, sets: 1, reps: "5" } : timed(x) ? { x, sets: 3, reps: "1" } : { x, sets: 3, reps: "8–12" };
-const addItems = (items, xs, make = i => i) => { items.push(...xs.filter(x => !isWarm(x)).map(x => make(firstItem(x)))); items.unshift(...xs.filter(isWarm).map(x => make(firstItem(x)))); };
+const stretch = x => isWarm(x) ? CATALOG[x].stretch || "" : "";
+const firstItem = x => isWarm(x) ? { x, sets: 1, reps: stretch(x) ? "1" : "5" } : timed(x) ? { x, sets: 3, reps: "1" } : { x, sets: 3, reps: "8–12" };
+/* Warm-ups go first and a post-workout stretch stays last, with everything else in between. */
+function addItems(items, xs, make = i => i) {
+  const last = x => stretch(x) === "post", get = f => xs.filter(f).map(x => make(firstItem(x)));
+  let end = items.length; while (end && last(items[end - 1].x)) end--;
+  items.splice(end, 0, ...get(x => !isWarm(x))); items.push(...get(last)); items.unshift(...get(x => isWarm(x) && !last(x)));
+}
 const metricsFor = x => timed(x) ? ["mins", "long"] : S.ex[x] && S.ex[x].bw ? ["total", "reps", "top"] : ["e1rm", "top", "vol"];
 const series = (x, m, since) => history(x).filter(h => h.d >= since).map(h => ({ d: h.d, v: METRICS[m].f(h) })).filter(p => p.v > 0);
 

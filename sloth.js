@@ -63,6 +63,8 @@ const MOVES = {
   },
   ski: () => ({ s: 2, p: [mix(stand, { h: [54, 77], t: 8, n: -8, f: [54, 110], A: [128, 150] }), { h: [44, 86], t: 50, n: -28, f: [54, 110], A: [6, -24] }], hold: "grip", both: 1, from: [98, 14],
     back: line([102, 10], [102, 111], 5) + line([88, 111], [116, 111], 4) + `<circle cx="102" cy="62" r="11" fill="${PAD}" stroke="none"/><circle cx="102" cy="62" r="3.5" fill="var(--card)" stroke="none"/>` }),
+  reach: () => ({ front: 1, s: 5, p: [{ h: [57, 77], t: -20, A: [168, 188], f: [10, 110] }, { h: [63, 77], t: 20, A: [168, 188], f: [10, 110] }] }),
+  fold: () => ({ s: 5, back: line([14, 113], [106, 113], 4, PAD), p: [{ h: [40, 102], t: 2, n: 0, f: [79, 107], A: [120, 140] }, { h: [40, 102], t: 50, n: -22, f: [79, 107], a: [80, 96] }] }),
   yoga: () => ({ round: 1, rest: .45, s: 17, back: line([8, 113], [114, 113], 4, PAD), p: [
     { h: [54, 77], t: -3, n: 0, f: [54, 110], f2: [56, 110], a: [74, 15], a2: [72, 14] },
     { h: [46, 77], t: 112, n: 0, f: [50, 110], f2: [52, 110], a: [66, 110], a2: [66, 110] },
@@ -154,6 +156,7 @@ const MOVES = {
 
 /* Which move suits an exercise: the first line whose words are in its name. This also covers names people make up. */
 const MATCH = [
+  ["reach", /pre-?workout stretch/], ["fold", /stretch|cool.?down/],
   ["tread", /treadmill|running machine/], ["ellip", /elliptical|cross.?trainer/], ["rower", /rowing machine|\brower|\berg\b/], ["airbike", /air ?bike|assault/], ["bike", /\bbike|spinning/], ["stairs", /\bstair/], ["ski", /\bski\b|ski.?erg/],
   ["wallsit", /wall sit/], ["nordic", /nordic/], ["legpress", /leg press|single-leg press|calf press/], ["seatcurl", /seated leg curl/], ["standcurl", /standing leg curl/], ["legcurl", /leg curl|hamstring|glute-ham/], ["legext", /leg extension|leg ext|knee extension|single-leg extension/],
   ["seatcalf", /seated calf/], ["calf", /calf|calves|tibialis/], ["stepup", /step.?up/], ["skip", /skipping|jump(ing)? rope|skip rope/], ["jump", /jump|jacks|skip/], ["burpee", /burpee/], ["slam", /slam|wall ball/], ["ropes", /rope(s)?$|battle/], ["sled", /sled|prowler/], ["wheel", /wheel|rollout/],

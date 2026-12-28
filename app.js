@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = 21;                                        // keep in step with VERSION in sw.js
+const APP_VERSION = 22;                                        // keep in step with VERSION in sw.js
 const $ = (q, el = document) => el.querySelector(q);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const view = $("#view"), sheetEl = $("#sheet");
@@ -159,6 +159,8 @@ function sessionScreen() {
   }
   if (s.kind !== "gym") return head + `<div class="card">${act(s)}<div class="row"><label class="f grow">Distance, km<input data-n="km" inputmode="decimal" value="${esc(s.km)}"></label><label class="f grow">Time, minutes<input data-n="min" inputmode="decimal" value="${esc(s.min)}"></label></div><p id="pace" class="mut">${pace(s)}</p>${note}</div>` + fin;
   return head + s.items.map((it, i) => {
+    if (stretch(it.x)) return `<section class="card ex" data-i="${i}"><div class="row"><button data-a="xmenu" tabindex="-1" aria-hidden="true">${slo(it.x)}</button><h3 class="grow">${esc(exName(it.x))}</h3><button class="ic" data-a="xmenu" aria-label="Change ${esc(exName(it.x))}">⋯</button></div>
+      ${it.sets.map((t, j) => `<div class="set str" data-j="${j}"><button class="btn" data-a="stretch">${counts(t) ? "Stretch again" : `Start ${stretchMins(it)} min`}</button><button class="ok" data-a="set" aria-pressed="${!!counts(t)}" aria-label="Stretch done"></button></div>`).join("")}</section>`;
     const last = lastTime(it.x, date, s.id), bw = (S.ex[it.x] || {}).bw;
     return `<section class="card ex" data-i="${i}"><div class="row"><button data-a="xmenu" tabindex="-1" aria-hidden="true">${slo(it.x)}</button><div class="grow"><h3>${esc(exName(it.x))}</h3><p class="last">${it.reps ? "Aim for " + esc(it.reps) + " " + unit(it.x) : timed(it.x) ? "No target" : "No rep target"}${last ? `<br>Last time, ${fmt(last.d)}: <b>${short(it.x, last.sets)}</b>` : ""}</p></div>
       <button class="ic" data-a="xmenu" aria-label="Change ${esc(exName(it.x))}">⋯</button></div>
@@ -208,7 +210,7 @@ function picker(title, cb, { many, m = "", have = [] } = {}) {
   const opt = (v, t, on) => `<option value="${v}"${v === on ? " selected" : ""}>${t}</option>`;
   sheet(`<div class="pk"><div class="row"><h2 class="grow">${esc(title)}</h2><button class="ic" data-a="no" aria-label="Close">×</button></div>
     <input id="find" type="search" placeholder="Search or type a new one" aria-label="Search exercises" autocomplete="off" enterkeyhint="search">
-    <div class="row"><select id="pm" aria-label="Body part">${opt("", "Any body part", m)}${opt("warm", "Warm-up", m)}${MUSCLES.map(v => opt(v, v, m)).join("")}</select><select id="pq" aria-label="Equipment">${opt("", "Any equipment", "")}${Object.entries(EQUIP).map(([v, t]) => opt(v, t, "")).join("")}</select></div></div>
+    <div class="row"><select id="pm" aria-label="Body part">${opt("", "Any body part", m)}${opt("warm", "Warm & stretch", m)}${MUSCLES.map(v => opt(v, v, m)).join("")}</select><select id="pq" aria-label="Equipment">${opt("", "Any equipment", "")}${Object.entries(EQUIP).map(([v, t]) => opt(v, t, "")).join("")}</select></div></div>
     <div id="hits" style="min-height:50dvh"></div>${many ? `<div class="pf" hidden><button class="btn" data-a="add"></button></div>` : ""}`, {
     no: shut,
     pick(b) {
@@ -225,7 +227,7 @@ function picker(title, cb, { many, m = "", have = [] } = {}) {
   });
   const li = x => {
     const h = history(x).slice(-1)[0], best = h && h.sets.reduce((a, b) => num(b.w) > num(a.w) || (num(b.w) === num(a.w) && num(b.r) > num(a.r)) ? b : a);
-    return `<button class="li" data-a="pick" data-v="${esc(x)}"${many ? ` aria-pressed="${sel.includes(x)}"` : ""}>${slo(x, "", true)}<span class="grow"><b>${esc(all[x].n)}</b><small>${esc([...(isWarm(x) ? ["Warm-up"] : [all[x].m, EQUIP[equip(x)]]), have.includes(x) ? "already here" : ""].filter(Boolean).join(" · "))}</small></span>${best ? `<span class="val">${num(best.w) ? num(best.w) + " kg × " + num(best.r) : num(best.r) + " " + unit(x)}<small>${fmt(h.d)}</small></span>` : ""}</button>`;
+    return `<button class="li" data-a="pick" data-v="${esc(x)}"${many ? ` aria-pressed="${sel.includes(x)}"` : ""}>${slo(x, "", true)}<span class="grow"><b>${esc(all[x].n)}</b><small>${esc([...(isWarm(x) ? [stretch(x) ? "Stretch" : "Warm-up"] : [all[x].m, EQUIP[equip(x)]]), have.includes(x) ? "already here" : ""].filter(Boolean).join(" · "))}</small></span>${best ? `<span class="val">${num(best.w) ? num(best.w) + " kg × " + num(best.r) : num(best.r) + " " + unit(x)}<small>${fmt(h.d)}</small></span>` : ""}</button>`;
   };
   const list = () => {
     const typed = $("#find").value.trim(), words = typed.toLowerCase().split(/[\s-]+/).filter(Boolean), fm = $("#pm").value, fq = $("#pq").value;
@@ -258,27 +260,38 @@ function editExercise(x, name, cb, m) {
 
 /* ---------- rest timer ---------- */
 let endAt = 0, tickId = 0, audio = null, typed = null;
+let hold = null;                                              // the stretch being timed: {k, sid, x, j}
+const stretchMins = it => Math.min(60, num(it.reps)) || 1;
 /* Typing reps ticks the set, so the rest starts when the field is left, or when the tick is tapped to confirm. typed: {t: that set, x, ran} */
 const restAfter = x => { unlockAudio(); if (!isWarm(x)) rest(S.set.rest); };
 const restTyped = () => { if (!typed.ran) { typed.ran = true; restAfter(typed.x); } };
-function rest(sec) {
+function endTimer() { clearInterval(tickId); $("#timer").hidden = true; hold = null; }
+function rest(sec, stretching = null) {
   if (!sec) return;
+  endTimer(); hold = stretching;
   endAt = Date.now() + sec * 1000; clearInterval(tickId); tickId = setInterval(tick, 250); tick();
 }
 function tick() {
   const t = $("#timer"), left = Math.ceil((endAt - Date.now()) / 1000);
   if (left <= 0) {
-    clearInterval(tickId); t.hidden = true;
-    if (left > -5) { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); beep(); toast("Rest over. Next set."); }
+    const was = hold; endTimer(); if (was) stretched(was);
+    if (left > -5) { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); beep(); toast(was ? "Stretch done" : "Rest over. Next set."); }
     return;
   }
-  if (t.hidden) t.innerHTML = `<b></b><button data-a="more">+30 s</button><button data-a="skip">Skip</button>`;
+  if (t.hidden) t.innerHTML = `<b></b><button data-a="more">+30 s</button><button data-a="skip">${hold ? "Stop" : "Skip"}</button>`;
   t.hidden = false; $("b", t).textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+}
+/* A stretch ticks itself when its time is up, wherever in the app you are by then. */
+function stretched({ k, sid, x, j }) {
+  const s = ((S.weeks[k] || {}).s || []).find(s => s.id === sid), i = s ? s.items.findIndex(q => q.x === x) : -1, it = s && s.items[i], t = it && it.sets[j]; if (!t) return;
+  t.r = String(stretchMins(it)); t.d = true; commit();
+  if (!sheetEl.open && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return render();
+  const b = R.tab === "session" && R.a === k && $(`.ex[data-i="${i}"] [data-j="${j}"] .ok`); if (b) b.setAttribute("aria-pressed", true);   // typing, or in a menu: change only the tick
 }
 $("#timer").onclick = e => {
   const a = e.target.dataset.a;
   if (a === "more") { endAt += 30000; tick(); }
-  if (a === "skip") { clearInterval(tickId); $("#timer").hidden = true; }
+  if (a === "skip") endTimer();
 };
 function unlockAudio() { if (S.set.sound && !audio) try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } if (audio && audio.state === "suspended") audio.resume(); }
 function beep() {
@@ -446,12 +459,17 @@ const ACT = {
     else {
       const last = lastTime(it.x, plus(R.a, s.day), s.id), q = last && (last.sets[j] || last.sets[last.sets.length - 1]);
       if (t.w === "") t.w = q ? String(num(q.w)) : S.ex[it.x] && S.ex[it.x].bw ? "0" : "";
+      if (stretch(it.x)) { t.r = String(stretchMins(it)); if (hold && hold.x === it.x) endTimer(); }
       if (t.r === "" && q) t.r = String(num(q.r));
       if (!num(t.r)) { commit(); render(); return toast(timed(it.x) ? "Enter your minutes first" : "Enter your reps first"); }
       t.d = true; restAfter(it.x);
     }
     commit(); render();
     praise(it, t);
+  },
+  stretch(e) {
+    touch(R.a); const s = found(), it = s.items[at(e)]; unlockAudio();
+    rest(stretchMins(it) * 60, { k: R.a, sid: s.id, x: it.x, j: +e.closest(".set").dataset.j });
   },
   addset(e) { const it = found().items[at(e)], l = it.sets[it.sets.length - 1]; touch(R.a); it.sets.push({ w: l ? l.w : "", r: "", d: false }); commit(); render(); },
   cutset(e) { touch(R.a); found().items[at(e)].sets.pop(); commit(); render(); },
@@ -465,7 +483,7 @@ const ACT = {
       s.custom = false; changed(p || S.plan[S.plan.length - 1]); toast("Plan updated");
     });
   },
-  finish() { const s = found(); touch(R.a); s.done = !s.done; commit(); if (s.done) { $("#timer").hidden = true; clearInterval(tickId); location.hash = "week"; toast(s.title + " done"); } else render(); },
+  finish() { const s = found(); touch(R.a); s.done = !s.done; commit(); if (s.done) { endTimer(); location.hash = "week"; toast(s.title + " done"); } else render(); },
   /* progress */
   seg(e) { ui.seg = e.dataset.v; render(); }, range(e) { ui.range = +e.dataset.v; render(); }, metric(e) { ui.m = e.dataset.v; render(); },
   openx(e) { ui.seg = "Exercise"; ui.x = e.dataset.v; ui.m = ""; render(); scrollTo(0, 0); },
