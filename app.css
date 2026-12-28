@@ -55,7 +55,8 @@ label.f{display:block;font-size:14px;color:var(--ink2);margin-bottom:12px}label.
 .nap{display:flex;align-items:center;gap:14px}.nap .slo{width:92px;height:92px}.nap h2{margin:0 0 4px}.nap p{margin:0}
 .past{color:var(--ink2);font-size:22px;margin-top:34px;padding-top:20px;border-top:2px solid var(--line)}
 .todo{display:flex;gap:12px}.todo>i{flex:none;width:32px;height:32px;border-radius:50%;background:var(--btn);color:var(--onbtn);font:700 16px/32px var(--sans);text-align:center}.todo .chips{margin:0}.todo.on{align-items:center}.todo.on h3{color:var(--ink2);margin:0}.todo.on>i{background:var(--tick) var(--chk) center/contain no-repeat}
-.crew{display:block;width:100%;text-align:left;margin-top:16px}.crew>.row+.row{margin-top:10px}.crew b{font-weight:700}.crew small{display:block;font-size:13px;color:var(--ink2)}.crew .val{font-size:18px}.pr{display:block;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:14px}
+.crew{display:block;width:100%;text-align:left;margin-top:16px}.crew>.row+.row{margin-top:10px}.crew b{font-weight:700}.crew small{display:block;font-size:13px;color:var(--ink2)}.crew .val{font-size:18px}.champ{background:var(--soft);border-radius:18px;padding:16px 12px 10px}.champ .won{font:400 24px/1.15 var(--serif)}.king{position:relative;flex:none}.king .head-pic{width:52px;height:52px}.king+.king{margin-left:-20px}.crown{position:absolute;z-index:1;left:9px;top:-13px;width:34px;height:22px}.big-champ .won{font-size:30px}.big-champ .head-pic{width:68px;height:68px}.big-champ .crown{left:13px;top:-17px;width:42px;height:27px}.big-champ small{font-size:14px;color:var(--ink2);display:block}.big-champ .won{display:block}
+.pr{display:block;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:14px}
 .tip2{display:flex;align-items:center;gap:10px;justify-content:space-between;min-height:44px;margin:10px 0 0;padding:4px 4px 4px 12px;border-radius:16px;background:var(--soft);font-size:14px;font-weight:600;line-height:1.3}.tip2 button{flex:none;min-height:44px;padding:0 14px;border-radius:14px;background:var(--btn);color:var(--onbtn);font-weight:700}
 .pi{padding:8px 0 12px;border-top:1px solid var(--line)}.pi:first-child{border:0}.pi .ic{background:var(--soft)}.pi .row:first-child .ic{background:none;margin-right:-8px;color:var(--ink2)}.pi input{min-height:44px;padding:0 10px}
 
@@ -143,6 +144,7 @@ dialog h2{margin:0 0 12px}
   transform:translateY(130%);opacity:0;transition:transform .38s cubic-bezier(.2,1.3,.5,1),opacity .2s}
 #coach.up{bottom:calc(var(--low) + 150px)}#coach.in{transform:none;opacity:1}
 #coach div{background:var(--card);border-radius:16px;padding:7px 14px 10px}#coach b{display:block;font:400 28px/1.1 var(--serif)}#coach span{font-weight:600;font-size:15px;line-height:1.25;display:block}
+#coach em{display:block;font-size:13px;font-weight:600;line-height:1.25;margin-top:4px;color:var(--ink2)}
 #coach svg{position:absolute;right:4px;bottom:0;width:164px;height:180px}
 
 /* choosing a skin */

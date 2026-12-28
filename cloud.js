@@ -204,19 +204,35 @@ function tellGroup() {
   if (same(b, crew[me.uid])) return;
   db.doc("board/" + me.uid).set(b).catch(() => { });           // refused or lost: the next look puts it right
 }
+/* Sloth of the week: half for sessions, half for steps, each as a share of the group's best that week. A dead heat is shared. */
+function slothOf(k) {
+  const us = Object.keys(crew).map(u => { const w = (crew[u].weeks || {})[k] || {}; return { u, done: num(w.done), steps: num(w.steps) }; }), most = f => Math.max(0, ...us.map(f));
+  const md = most(r => r.done), ms = most(r => r.steps); if (us.length < 2 || !md && !ms) return null;
+  for (const r of us) r.score = (md ? r.done / md : 0) + (ms ? r.steps / ms : 0);
+  const top = most(r => r.score); return us.filter(r => r.score > top - 1e-9);
+}
+const crewName = u => u === C.uid ? "You" : crew[u].name || "No name yet";
+const CROWN = `<svg class="crown" viewBox="0 0 34 22" aria-hidden="true"><path d="M3 19L1.5 5l8 6L17 1.5 24.5 11l8-6L31 19Z" fill="#F5B82E" stroke="var(--frame)" stroke-width="2" stroke-linejoin="round"/></svg>`;
+function crownCard(cls) {
+  const won = slothOf(plus(mondayOf(today()), -7)); if (!won) return "";
+  const said = r => `${r.done} ${r.done === 1 ? "session" : "sessions"}, ${r.steps.toLocaleString()} steps`;
+  return `<span class="row ${cls}">${won.slice(0, 2).map(r => `<span class="king">${CROWN}${headPic((crew[r.u].weeks || {}).face)}</span>`).join("")}<span class="grow"><small>Sloth of the week</small><b class="won">${esc(won.map(r => crewName(r.u)).join(" and "))}</b><small>${won.length > 1 ? "A dead heat last week" : "Last week: " + said(won[0])}</small></span></span>`;
+}
 /* The group at a glance, on the home screen. Only when there is someone to train with. */
 function groupCard() {
   const k = mondayOf(today()), us = Object.keys(crew).sort((a, b) => (b === C.uid) - (a === C.uid));
   if (!C.uid || us.length < 2) return "";
   const pr = us.filter(u => u !== C.uid).flatMap(u => (Array.isArray(crew[u].bests) ? crew[u].bests : []).map(b => ({ n: crew[u].name || "Someone", b }))).filter(p => p.b.d >= plus(today(), -7)).sort((a, b) => a.b.d < b.b.d ? 1 : -1)[0];
-  return `<button class="card crew" data-a="group"><span class="row"><b class="grow">Your group this week</b><span class="mut">See all ›</span></span>${us.slice(0, 4).map(u => { const w = (crew[u].weeks || {})[k] || {}; return `<span class="row">${headPic((crew[u].weeks || {}).face)}<span class="grow"><b>${esc(u === C.uid ? "You" : crew[u].name || "No name yet")}</b><small>${num(w.steps) ? num(w.steps).toLocaleString() + " steps" : "No steps yet"}</small></span><span class="val">${num(w.done)} of ${num(w.of)}</span></span>`; }).join("")}${pr ? `<span class="pr"><b>${esc(pr.n)}</b> hit a PR on ${esc(pr.b.n)}</span>` : ""}</button>`;
+  return `<button class="card crew" data-a="group"><span class="row"><b class="grow">The sleuth this week</b><span class="mut">See all ›</span></span>${crownCard("champ")}${us.slice(0, 4).map(u => { const w = (crew[u].weeks || {})[k] || {}; return `<span class="row">${headPic((crew[u].weeks || {}).face)}<span class="grow"><b>${esc(u === C.uid ? "You" : crew[u].name || "No name yet")}</b><small>${num(w.steps) ? num(w.steps).toLocaleString() + " steps" : "No steps yet"}</small></span><span class="val">${num(w.done)} of ${num(w.of)}</span></span>`; }).join("")}${pr ? `<span class="pr"><b>${esc(pr.n)}</b> hit a PR on ${esc(pr.b.n)}</span>` : ""}</button>`;
 }
 function groupView() {
   if (!C.uid) return `<div class="card"><h3>See how your group is doing</h3><p class="mut">Sign in to compare sessions, steps and new bests. Your weights, reps, notes, bodyweight and time off stay private.</p><button class="btn" data-a="signin">Sign in</button></div>`;
   const k = ui.gw ? plus(mondayOf(today()), -7) : mondayOf(today()), by = ui.by || "done";
   const rows = Object.keys(crew).map(u => ({ u, n: String(crew[u].name || "No name yet"), w: (crew[u].weeks || {})[k] || {}, f: (crew[u].weeks || {}).face, b: Array.isArray(crew[u].bests) ? crew[u].bests : [] })).sort((a, b) => num(b.w[by]) - num(a.w[by]) || a.n.localeCompare(b.n));
   const top = Math.max(1, ...rows.map(r => num(r.w[by]))), bests = rows.flatMap(r => r.b.map(b => ({ n: r.n, f: r.f, b }))).filter(x => /^\d{4}-\d\d-\d\d$/.test(x.b.d)).sort((a, b) => a.b.d < b.b.d ? 1 : -1).slice(0, 15);
-  return chips("gw", [[0, "This week"], [1, "Last week"]], ui.gw ? 1 : 0, true) + `<div class="card">${chips("by", [["done", "Sessions"], ["steps", "Steps"]], by, true)}
+  const lead = slothOf(mondayOf(today())), crown = crownCard("champ big-champ");
+  const race = crown || lead ? `<div class="card">${crown || `<h3>Sloth of the week</h3>`}<p class="mut" style="margin:10px 0 0">${lead ? `This week so far: <b>${esc(lead.map(r => crewName(r.u)).join(" and "))}</b> ${lead.length > 1 || lead[0].u === C.uid ? "are" : "is"} in front. ` : ""}Half for sessions, half for steps. Crowned every Monday.</p></div>` : "";
+  return race + chips("gw", [[0, "This week"], [1, "Last week"]], ui.gw ? 1 : 0, true) + `<div class="card">${chips("by", [["done", "Sessions"], ["steps", "Steps"]], by, true)}
     ${rows.map(r => `<div class="gr"><div class="row"><b class="grow">${esc(r.n)}${r.u === C.uid ? ` <span class="mut">you</span>` : ""}</b><span class="val">${by === "done" ? num(r.w.done) + " of " + num(r.w.of) : num(r.w.steps).toLocaleString()}</span></div><div class="track" style="--p:${Math.min(1, num(r.w[by]) / top)}"><i></i>${headPic(r.f)}</div></div>`).join("") || `<p class="mut">Loading. This needs signal.</p>`}${S.set.face ? "" : `<button class="btn sec" data-a="heads">Choose your head</button>`}</div>
     <h2>New bests</h2><div class="card list">${bests.map(({ n, f, b }) => `<div class="li">${headPic(f)}<span class="grow"><b>${esc(b.n)}</b><small>${esc(n)}, ${fmt(b.d)}</small></span><span class="val">PR achieved</span></div>`).join("") || `<p class="mut" style="padding:12px 0">None in the last two weeks.</p>`}</div>`;
 }

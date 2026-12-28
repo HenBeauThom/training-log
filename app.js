@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = 24;                                        // keep in step with VERSION in sw.js
+const APP_VERSION = 25;                                        // keep in step with VERSION in sw.js
 const $ = (q, el = document) => el.querySelector(q);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const view = $("#view"), sheetEl = $("#sheet");
@@ -74,7 +74,7 @@ function weekScreen() {
     ${cur !== now ? `<button class="btn sec" data-a="now">Back to this week</button>` : ""}
     ${days}
     ${fresh ? `<button class="btn sec" data-a="addsess">Or just log one session</button>` : `<button class="btn sec" style="margin-top:24px;background:var(--card)" data-a="addsess">Add a session this week</button>
-    <button class="btn sec" style="background:var(--card)" data-a="off">Flag holiday, illness or injury</button>`}`;
+    <button class="btn sec" style="background:var(--card)" data-a="off">Excuses (holiday, illness, injury)</button>`}`;
 }
 
 /* ---------- the welcome: a short list for someone new, which goes once it's done ---------- */
@@ -85,7 +85,7 @@ function welcome() {
     { on: S.plan.length, t: "Create your gym schedule", p: "Choose what you do on each day of a usual week. You can change it at any time.", b: `<button class="btn" data-a="setup">Create my schedule</button>` }], left = steps.filter(s => !s.on);
   if (!left.length) return "";
   if (S.plan.length) return left.map(s => `<div class="card"><h3>${s.t}</h3><p class="mut">${s.p}</p>${s.b}</div>`).join("");
-  return `<div class="card nap">${pal("wave")}<div class="grow"><h2>Welcome!</h2><p class="mut">Three quick steps and you're ready to train.</p></div></div>${steps.map((s, i) => `<div class="card todo${s.on ? " on" : ""}"><i>${s.on ? "" : i + 1}</i><div class="grow"><h3>${s.t}</h3>${s.on ? "" : `<p class="mut">${s.p}</p>${s.b}`}</div></div>`).join("")}`;
+  return `<div class="card nap">${pal("wave")}<div class="grow"><h2>Oh good, another one.</h2><p class="mut">Three steps. Take your time, obviously.</p></div></div>${steps.map((s, i) => `<div class="card todo${s.on ? " on" : ""}"><i>${s.on ? "" : i + 1}</i><div class="grow"><h3>${s.t}</h3>${s.on ? "" : `<p class="mut">${s.p}</p>${s.b}`}</div></div>`).join("")}`;
 }
 function goalSheet() {
   sheet(`<h2>Your weekly goal</h2><p>How many sessions make a good week? Yoga, runs and rides count too.</p>${chips("goal", [1, 2, 3, 4, 5, 6, 7].map(n => [n, n]), goalOf(), true)}<p class="mut">Pick one you can keep up. Your streak counts the weeks you reach it.</p>`, { goal(b) { S.set.goal = +b.dataset.v; commit(); shut(); render(); } });
@@ -293,7 +293,7 @@ function tick() {
   const t = $("#timer"), left = Math.ceil((endAt - Date.now()) / 1000);
   if (left <= 0) {
     const was = hold; endTimer(); if (was) stretched(was);
-    if (left > -5) { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); beep(); toast(was ? "Stretch done" : "Rest over. Next set."); }
+    if (left > -5) { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); beep(); toast(was ? "Longest you've ever been" : "Nap's over. Next set."); }
     return;
   }
   if (t.hidden) t.innerHTML = `<b></b><button data-a="more">+30 s</button><button data-a="skip">${hold ? "Stop" : "Skip"}</button>`;
@@ -327,7 +327,7 @@ function praise(it, t) {
 function coach(name) {
   let box = $("#coach"); if (box) box.remove();
   box = document.createElement("div"); box.id = "coach"; box.setAttribute("role", "status");
-  box.innerHTML = `<div><b>New PR!</b><span>${esc(name)}</span></div><svg viewBox="8 4 100 110" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg>`;
+  box.innerHTML = `<div><b>New PR!</b><span>${esc(name)}</span><em>Un-sloth-ably strong.</em></div><svg viewBox="8 4 100 110" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg>`;
   document.body.append(box);
   const svg = $("svg", box), start = performance.now(), vv = window.visualViewport;
   const step = () => {
@@ -375,7 +375,7 @@ function overview() {
     ${chartCard("c1", "Sessions done each week", "Averages above leave out this week" + (w.some(r => r.off >= OFF_DAYS) ? " and weeks you were mostly off." : "."))}
     ${chartCard("c2", "Weight lifted each week", "Weight × reps over every set, in kg.")}
     ${w.some(r => r.km) ? chartCard("c3", "Distance each week", "") : ""}
-    <h2>Time off</h2><div class="card list">${offs.map(f => `<button class="li" data-a="off" data-v="${esc(f.id)}"><span class="grow"><b>${OFF[f.kind].join(" ")}</b><small>${esc([span(f), f.note].filter(Boolean).join(" · "))}</small></span></button>`).join("") || `<p class="mut" style="padding:12px 0 0">Nothing flagged in this period.</p>`}<button class="btn sec" style="margin:8px 0 12px" data-a="off">Flag holiday, illness or injury</button></div>
+    <h2>Time off</h2><div class="card list">${offs.map(f => `<button class="li" data-a="off" data-v="${esc(f.id)}"><span class="grow"><b>${OFF[f.kind].join(" ")}</b><small>${esc([span(f), f.note].filter(Boolean).join(" · "))}</small></span></button>`).join("") || `<p class="mut" style="padding:12px 0 0">Nothing flagged in this period.</p>`}<button class="btn sec" style="margin:8px 0 12px" data-a="off">Excuses (holiday, illness, injury)</button></div>
     <h2>What's moving</h2><p class="mut" style="margin:0 2px 8px">Your last few sessions against your first few in this period. Tap one for its chart.</p>
     <div class="card list">${tr.map(t => `<button class="li" data-a="openx" data-v="${esc(t.x)}"><span class="grow"><b>${esc(exName(t.x))}</b><small>${METRICS[t.m].n}</small></span>${spark(t.p)}<span class="val" style="width:52px">${pct(t.pct)}</span></button>`).join("") || `<p class="mut" style="padding:12px 0">Needs at least four sessions of an exercise in this period.</p>`}</div>`;
 }
