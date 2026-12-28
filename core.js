@@ -146,6 +146,23 @@ function isBest(x, set, k, sid, date) {
 }
 /* how strong a set is, for ranking sets of one exercise */
 const strength = (x, s) => S.ex[x].bw ? num(s.w) * 1000 + num(s.r) : e1rm(s);
+/* What to try next, from last time: go up once every set at the top weight reached the top of the target, otherwise build up to it.
+   Gives { say, w }, where w is a new weight to fill in, or nothing where there is no sensible advice. */
+function nextStep(it, last, date) {
+  const x = it.x, e = S.ex[x] || {}, [lo, hi = lo] = (String(it.reps).match(/\d+/g) || []).map(Number);
+  if (!last || !lo || hi > 30 || timed(x) || /assist/i.test(e.n) || /sec|min/i.test(it.reps)) return null;      // on an assisted machine, more weight is easier
+  const top = maxOf(last.sets, s => num(s.w)), at = last.sets.filter(s => num(s.w) === top), kg = top + (e.bw ? " kg added" : " kg");
+  if (last.d < plus(date, -28)) return { say: "It's been a while, so ease back in" };
+  if (!top) return !e.bw ? null : at.every(s => num(s.r) >= hi) ? { say: `Go for ${hi + 1} reps, or add a little weight` } : { say: `Build up to ${hi} reps on every set` };
+  const up = w => round(w + (w < 15 ? 1 : equip(x) === "d" ? 2 : w >= 100 && !e.bw ? 5 : 2.5), 2), all = (sets, n) => sets.every(s => num(s.r) >= n);
+  if (all(at, hi) && at.length >= Math.min(2, it.sets.length)) return { say: `You hit ${hi} reps at ${top} kg`, w: up(top) };
+  if (!all(at, lo)) {                                          // the top weight was a jump too far: go up from the heaviest one that went well
+    const ok = maxOf(last.sets, s => all(last.sets.filter(t => num(t.w) === num(s.w)), hi) ? num(s.w) : 0);
+    if (ok && up(ok) < top) return { say: `${top} kg was a big jump from ${ok} kg`, w: up(ok) };
+    return { say: `Stay at ${kg} and build up to ${lo} reps` };
+  }
+  return { say: `Stay at ${kg} and build up to ${hi} reps` };
+}
 const lastTime = (x, date, sid) => history(x).filter(h => h.d <= date && h.sid !== sid).pop();
 
 const offOn = d => S.off.find(f => f.from <= d && d <= f.to);
@@ -153,9 +170,11 @@ const offDays = k => DAYS.filter((_, i) => offOn(plus(k, i))).length;
 const offIn = (from, to) => S.off.filter(f => f.from <= to && f.to >= from);
 /* Weeks that count towards an average: finished, and not mostly time off. */
 function typical(w) { const past = w.filter(r => r.k < mondayOf(today())), on = past.filter(r => r.off < OFF_DAYS); return on.length ? on : past; }
+/* The weekly goal: what they chose, or up to four of what they plan. */
+const goalOf = () => S.set.goal || Math.min(4, S.plan.length) || 4;
 function streakOf(w) {
-  let n = 0; const now = mondayOf(today());
-  for (const r of [...w].reverse()) { if (r.done >= 3) n++; else if (r.k < now && r.off < OFF_DAYS) break; }
+  let n = 0; const goal = goalOf(), now = mondayOf(today());
+  for (const r of [...w].reverse()) { if (r.done >= goal) n++; else if (r.k < now && r.off < OFF_DAYS) break; }
   return n;
 }
 

@@ -1,6 +1,6 @@
 {
-  "name": "Sloth-fitness",
-  "short_name": "Sloth-fitness",
+  "name": "Sloth Fitness",
+  "short_name": "Sloth Fitness",
   "description": "Gym and cardio tracker that works offline.",
   "id": "./",
   "start_url": "./",

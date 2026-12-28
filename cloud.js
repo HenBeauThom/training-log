@@ -102,7 +102,7 @@ function listen() {
   stops.push(db.collection("board").onSnapshot({ includeMetadataChanges: true }, q => {
     crew = {}; q.forEach(d => { crew[d.id] = d.data(); });
     if (!crewIn && !q.metadata.fromCache) { crewIn = true; if (ready) reconcile(); }
-    if (R.tab === "progress" && ui.seg === "Group" && !busy()) render();
+    if ((R.tab === "progress" && ui.seg === "Group" || R.tab === "week") && !busy()) render();
   }, () => { }));
 }
 function stopAll() { stops.forEach(f => f()); stops = []; if (stepStop) stepStop(); stepStop = null; stepKey = ""; remote = {}; sent = {}; ready = false; crew = {}; crewIn = false; clearTimeout(later); }
@@ -198,11 +198,18 @@ const same = (a, b) => a === b || !!a && !!b && typeof a === "object" && typeof 
 function tellGroup() {
   if (!crewIn) return;
   const now = mondayOf(today()), weeks = {};
-  for (let i = 0, k = now; i < 4; i++, k = plus(k, -7)) { const w = week(k); weeks[k] = { done: w.s.filter(s => s.done).length, of: w.s.length, steps: weekSteps(k) }; }
+  for (let i = 0, k = now; i < 4; i++, k = plus(k, -7)) { const w = week(k); weeks[k] = { done: w.s.filter(s => s.done).length, of: goalOf(), steps: weekSteps(k) }; }
   if (S.set.face) weeks.face = headOf(S.set.face);             // in here because the published rules allow no other field
   const b = { name: (S.set.name || "").slice(0, 30), weeks, bests: newBests(plus(now, -7)) };
   if (same(b, crew[me.uid])) return;
   db.doc("board/" + me.uid).set(b).catch(() => { });           // refused or lost: the next look puts it right
+}
+/* The group at a glance, on the home screen. Only when there is someone to train with. */
+function groupCard() {
+  const k = mondayOf(today()), us = Object.keys(crew).sort((a, b) => (b === C.uid) - (a === C.uid));
+  if (!C.uid || us.length < 2) return "";
+  const pr = us.filter(u => u !== C.uid).flatMap(u => (Array.isArray(crew[u].bests) ? crew[u].bests : []).map(b => ({ n: crew[u].name || "Someone", b }))).filter(p => p.b.d >= plus(today(), -7)).sort((a, b) => a.b.d < b.b.d ? 1 : -1)[0];
+  return `<button class="card crew" data-a="group"><span class="row"><b class="grow">Your group this week</b><span class="mut">See all ›</span></span>${us.slice(0, 4).map(u => { const w = (crew[u].weeks || {})[k] || {}; return `<span class="row">${headPic((crew[u].weeks || {}).face)}<span class="grow"><b>${esc(u === C.uid ? "You" : crew[u].name || "No name yet")}</b><small>${num(w.steps) ? num(w.steps).toLocaleString() + " steps" : "No steps yet"}</small></span><span class="val">${num(w.done)} of ${num(w.of)}</span></span>`; }).join("")}${pr ? `<span class="pr"><b>${esc(pr.n)}</b> hit a PR on ${esc(pr.b.n)}</span>` : ""}</button>`;
 }
 function groupView() {
   if (!C.uid) return `<div class="card"><h3>See how your group is doing</h3><p class="mut">Sign in to compare sessions, steps and new bests. Your weights, reps, notes, bodyweight and time off stay private.</p><button class="btn" data-a="signin">Sign in</button></div>`;
@@ -290,7 +297,7 @@ function loadCloud() {
         if (newName) { S.set.name = newName; newName = ""; save(); }
         C.uid === u.uid ? listen() : firstTime();
       }
-      if (R.tab === "more" || R.tab === "progress") render();
+      if (R.tab !== "session" && R.tab !== "plan") render();
     });
   }).catch(() => { loading = false; });
 }

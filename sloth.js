@@ -10,7 +10,7 @@
    Angles for limbs: 0 hangs down, 90 points right, 180 up. In front view, x is mirrored for the other side.
    A move is a function of the equipment letter (EQUIP in catalog.js) giving:
      p poses, played to and fro (round: played as a loop; rest: share of each step spent holding still)   hold what the hands carry   from where a cable or band starts   back/fore scenery */
-const { slo, act, MOVES, moveFor, slothFrame, face, coachFrame, calm } = (() => {
+const { slo, act, pal, idle, MOVES, moveFor, slothFrame, face, coachFrame, calm } = (() => {
 const INK = "var(--ink2)", PAD = "var(--mark)", FUR = "#A08A6C", FAR = "#7E6A50", CREAM = "#F0E3CA", PATCH = "#5E4735";
 const line = (a, b, w, c = INK) => `<path d="M${a.map(r1)}L${b.map(r1)}" stroke="${c}" stroke-width="${w}"/>`;
 const r1 = n => Math.round(n * 10) / 10;
@@ -63,6 +63,10 @@ const MOVES = {
   },
   ski: () => ({ s: 2, p: [mix(stand, { h: [54, 77], t: 8, n: -8, f: [54, 110], A: [128, 150] }), { h: [44, 86], t: 50, n: -28, f: [54, 110], A: [6, -24] }], hold: "grip", both: 1, from: [98, 14],
     back: line([102, 10], [102, 111], 5) + line([88, 111], [116, 111], 4) + `<circle cx="102" cy="62" r="11" fill="${PAD}" stroke="none"/><circle cx="102" cy="62" r="3.5" fill="var(--card)" stroke="none"/>` }),
+  sleep: (q, at = 0) => ({ s: 6, asleep: 1, back: line([10, 113], [112, 113], 4, PAD), over: [0, 1, 2].map(i => { const f = (at + i / 3) % 1; return `<path d="M${r1(86 + f * 14)} ${r1(78 - f * 44)}h${r1(4 + f * 5)}l${r1(-4 - f * 5)} ${r1(5 + f * 6)}h${r1(4 + f * 5)}" stroke="${INK}" stroke-width="2" opacity="${r1(Math.sin(f * Math.PI) * 10 / 10)}"/>`; }).join(""), round: 1,
+    p: [{ h: [44, 103], t: 82, n: -8, L: [-50, -96], A: [100, 78] }, { h: [44, 102], t: 79, n: -5, L: [-50, -96], A: [100, 78] }, { h: [44, 103], t: 82, n: -8, L: [-50, -96], A: [100, 78] }] }),
+  wait: () => ({ front: 1, round: 1, s: 6, back: line([14, 113], [106, 113], 4, PAD), p: [{ h: [60, 98], t: -3, L: [72, -76], A: [38, 8] }, { h: [60, 98], t: 3, L: [72, -76], A: [38, 8] }, { h: [60, 98], t: -3, L: [72, -76], A: [38, 8] }] }),
+  wave: () => ({ front: 1, round: 1, s: 1.6, p: [{ h: [60, 77], f: [8, 110], A: [120, 150], A2: [18, 6] }, { h: [60, 77], f: [8, 110], A: [120, 205], A2: [18, 6] }, { h: [60, 77], f: [8, 110], A: [120, 150], A2: [18, 6] }] }),
   reach: () => ({ front: 1, s: 5, p: [{ h: [57, 77], t: -20, A: [168, 188], f: [10, 110] }, { h: [63, 77], t: 20, A: [168, 188], f: [10, 110] }] }),
   fold: () => ({ s: 5, back: line([14, 113], [106, 113], 4, PAD), p: [{ h: [40, 102], t: 2, n: 0, f: [79, 107], A: [120, 140] }, { h: [40, 102], t: 50, n: -22, f: [79, 107], a: [80, 96] }] }),
   yoga: () => ({ round: 1, rest: .45, s: 17, back: line([8, 113], [114, 113], 4, PAD), p: [
@@ -213,7 +217,8 @@ function kit(hold, p, front) {                                 // what one hand 
 
 /* One frame. at runs 0 to 1 from the first pose to the last. */
 function slothFrame(id, q, at, blink) {
-  const M = MOVES[id](q, at), n = M.p.length - 1, i = Math.min(n - 1, Math.floor(at * n)), P = M.p[i], N = M.p[i + 1], pose = {};
+  const M = MOVES[id](q, at); blink = blink || M.asleep;
+  const n = M.p.length - 1, i = Math.min(n - 1, Math.floor(at * n)), P = M.p[i], N = M.p[i + 1], pose = {};
   let f = at * n - i; if (M.rest) { f = Math.max(0, (f - M.rest) / (1 - M.rest)); f = f * f * (3 - 2 * f); }
   for (const key in P) pose[key] = key in N ? between(P[key], N[key], f) : P[key];
   /* poses that place a limb in different ways: work both out, then blend the joints */
@@ -301,6 +306,9 @@ function coachFrame(s) {
 /* ---------- on the page: <span class="slo" data-m="move" data-q="equipment"> fills itself when it comes into view ---------- */
 const slo = (x, cls = "", still) => { const e = S.ex[x] || CATALOG[x] || { n: "", m: "" }; return `<span class="slo ${cls}" aria-hidden="true" data-m="${moveFor(e.n, e.m)}" data-q="${esc(equip(x))}"${still ? " data-still" : ""}></span>`; };
 const act = s => { const m = actFor(s); return m ? `<span class="slo big-slo act" aria-hidden="true" data-m="${m}" data-q=""></span>` : ""; };
+/* the sloth by himself, not doing an exercise */
+const pal = (m, cls = "") => `<span class="slo ${cls}" aria-hidden="true" data-m="${m}" data-q=""></span>`;
+const idle = text => `<div class="empty">${pal("wait")}<p>${esc(text)}</p></div>`;
 const inView = new Set(), calm = matchMedia("(prefers-reduced-motion:reduce)");
 function paint(el, now) {
   const m = el.dataset.m, still = "still" in el.dataset || calm.matches, M = MOVES[m](el.dataset.q), secs = (M.s || 2.6) * 1000;
@@ -317,5 +325,5 @@ const loop = now => {
   for (const el of inView) if (!el.isConnected) { inView.delete(el); eye.unobserve(el); } else if (!sheetEl.open || sheetEl.contains(el)) paint(el, now);
 };
 addEventListener("DOMContentLoaded", () => requestAnimationFrame(loop));      // app.js has run by then
-return { slo, act, MOVES, moveFor, slothFrame, face, coachFrame, calm };
+return { slo, act, pal, idle, MOVES, moveFor, slothFrame, face, coachFrame, calm };
 })();

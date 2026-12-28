@@ -1,4 +1,4 @@
-# Sloth-fitness
+# Sloth Fitness
 
 A gym and cardio tracker that installs to a phone's home screen and works offline.
 Plain HTML, CSS and JavaScript: no build step and no server of its own. Signing in is optional; it syncs through Firebase.

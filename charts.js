@@ -13,7 +13,7 @@ function ticks(lo, hi, n, whole) {
 function chart(box, pts, opt) {
   const W = box.clientWidth, H = 200, L = 38, R = 14, T = 28, B = 26;
   if (!W) return;
-  if (!pts.length) { box.innerHTML = '<p class="empty">Nothing logged in this period yet.</p>'; return; }
+  if (!pts.length) { box.innerHTML = idle("Nothing logged in this period yet."); return; }
   const bar = opt.type === "bar", vs = pts.map(p => p.v), hi = Math.max(...vs), lo = Math.min(...vs);
   const pad = (hi - lo) * .15 || hi * .05 || 1;
   const ts = bar ? ticks(0, hi || 1, 3, true) : ticks(Math.max(0, lo - pad), hi, 3);
