@@ -181,7 +181,7 @@ function signOut() {
 function newBests(from) {
   const out = [];
   for (const x in S.ex) {
-    if ((CATALOG[x] || {}).warm) continue;
+    if (isWarm(x)) continue;
     const score = s => strength(x, s); let top = 0, hit = null;
     for (const h of history(x)) {
       const s = h.sets.reduce((a, b) => score(b) > score(a) ? b : a);

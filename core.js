@@ -123,14 +123,16 @@ const METRICS = {
 };
 /* Timed exercises keep their minutes where others keep reps. */
 const timed = x => !!(S.ex[x] || CATALOG[x] || {}).min, unit = x => timed(x) ? "min" : "reps";
-const firstItem = x => (CATALOG[x] || {}).warm ? { x, sets: 1, reps: "5" } : timed(x) ? { x, sets: 3, reps: "1" } : { x, sets: 3, reps: "8–12" };
-const addItems = (items, xs, make = i => i) => { items.push(...xs.filter(x => !(CATALOG[x] || {}).warm).map(x => make(firstItem(x)))); items.unshift(...xs.filter(x => (CATALOG[x] || {}).warm).map(x => make(firstItem(x)))); };
+/* The check on minutes leaves alone an exercise someone made themselves, in weight and reps, under the same name. */
+const isWarm = x => !!(CATALOG[x] || {}).warm && timed(x);
+const firstItem = x => isWarm(x) ? { x, sets: 1, reps: "5" } : timed(x) ? { x, sets: 3, reps: "1" } : { x, sets: 3, reps: "8–12" };
+const addItems = (items, xs, make = i => i) => { items.push(...xs.filter(x => !isWarm(x)).map(x => make(firstItem(x)))); items.unshift(...xs.filter(isWarm).map(x => make(firstItem(x)))); };
 const metricsFor = x => timed(x) ? ["mins", "long"] : S.ex[x] && S.ex[x].bw ? ["total", "reps", "top"] : ["e1rm", "top", "vol"];
 const series = (x, m, since) => history(x).filter(h => h.d >= since).map(h => ({ d: h.d, v: METRICS[m].f(h) })).filter(p => p.v > 0);
 
 /* Is this set the best ever, before this session? Bodyweight moves compare added weight, then reps. */
 function isBest(x, set, k, sid, date) {
-  if (!counts(set) || (CATALOG[x] || {}).warm) return false;
+  if (!counts(set) || isWarm(x)) return false;
   const old = history(x).filter(h => h.d < date && !(h.k === k && h.sid === sid)).flatMap(h => h.sets);
   if (!old.length) return false;
   if (S.ex[x].bw) return old.every(o => num(set.w) > num(o.w) || (num(set.w) === num(o.w) && num(set.r) > num(o.r)));

@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = 20;                                        // keep in step with VERSION in sw.js
+const APP_VERSION = 21;                                        // keep in step with VERSION in sw.js
 const $ = (q, el = document) => el.querySelector(q);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const view = $("#view"), sheetEl = $("#sheet");
@@ -208,7 +208,7 @@ function picker(title, cb, { many, m = "", have = [] } = {}) {
   const opt = (v, t, on) => `<option value="${v}"${v === on ? " selected" : ""}>${t}</option>`;
   sheet(`<div class="pk"><div class="row"><h2 class="grow">${esc(title)}</h2><button class="ic" data-a="no" aria-label="Close">×</button></div>
     <input id="find" type="search" placeholder="Search or type a new one" aria-label="Search exercises" autocomplete="off" enterkeyhint="search">
-    <div class="row"><select id="pm" aria-label="Body part">${opt("", "Any body part", m)}${MUSCLES.map(v => opt(v, v, m)).join("")}</select><select id="pq" aria-label="Equipment">${opt("", "Any equipment", "")}${Object.entries(EQUIP).map(([v, t]) => opt(v, t, "")).join("")}</select></div></div>
+    <div class="row"><select id="pm" aria-label="Body part">${opt("", "Any body part", m)}${opt("warm", "Warm-up", m)}${MUSCLES.map(v => opt(v, v, m)).join("")}</select><select id="pq" aria-label="Equipment">${opt("", "Any equipment", "")}${Object.entries(EQUIP).map(([v, t]) => opt(v, t, "")).join("")}</select></div></div>
     <div id="hits" style="min-height:50dvh"></div>${many ? `<div class="pf" hidden><button class="btn" data-a="add"></button></div>` : ""}`, {
     no: shut,
     pick(b) {
@@ -220,16 +220,16 @@ function picker(title, cb, { many, m = "", have = [] } = {}) {
       $(".pf").hidden = !sel.length; $(".pf .btn").textContent = sel.length === 1 ? "Add 1 exercise" : `Add ${sel.length} exercises`;
     },
     add() { shut(); cb(sel.map(own)); },
-    make() { editExercise("", $("#find").value.trim(), id => cb(many ? sel.map(own).concat(id) : id), $("#pm").value); },
+    make() { editExercise("", $("#find").value.trim(), id => cb(many ? sel.map(own).concat(id) : id), $("#pm").value.replace("warm", "Other")); },
     clear() { $("#pm").value = $("#pq").value = ""; list(); }
   });
   const li = x => {
     const h = history(x).slice(-1)[0], best = h && h.sets.reduce((a, b) => num(b.w) > num(a.w) || (num(b.w) === num(a.w) && num(b.r) > num(a.r)) ? b : a);
-    return `<button class="li" data-a="pick" data-v="${esc(x)}"${many ? ` aria-pressed="${sel.includes(x)}"` : ""}>${slo(x, "", true)}<span class="grow"><b>${esc(all[x].n)}</b><small>${esc([...(all[x].warm ? ["Warm-up"] : [all[x].m, EQUIP[equip(x)]]), have.includes(x) ? "already here" : ""].filter(Boolean).join(" · "))}</small></span>${best ? `<span class="val">${num(best.w) ? num(best.w) + " kg × " + num(best.r) : num(best.r) + " " + unit(x)}<small>${fmt(h.d)}</small></span>` : ""}</button>`;
+    return `<button class="li" data-a="pick" data-v="${esc(x)}"${many ? ` aria-pressed="${sel.includes(x)}"` : ""}>${slo(x, "", true)}<span class="grow"><b>${esc(all[x].n)}</b><small>${esc([...(isWarm(x) ? ["Warm-up"] : [all[x].m, EQUIP[equip(x)]]), have.includes(x) ? "already here" : ""].filter(Boolean).join(" · "))}</small></span>${best ? `<span class="val">${num(best.w) ? num(best.w) + " kg × " + num(best.r) : num(best.r) + " " + unit(x)}<small>${fmt(h.d)}</small></span>` : ""}</button>`;
   };
   const list = () => {
     const typed = $("#find").value.trim(), words = typed.toLowerCase().split(/[\s-]+/).filter(Boolean), fm = $("#pm").value, fq = $("#pq").value;
-    const hits = order.filter(x => (!fm || all[x].m === fm) && (!fq || equip(x) === fq) && words.every(w => `${all[x].n} ${all[x].m} ${EQUIP[equip(x)] || ""}${all[x].warm ? " warm up rope" : ""}`.toLowerCase().includes(w)));
+    const hits = order.filter(x => (!fm || (fm === "warm" ? isWarm(x) : all[x].m === fm)) && (!fq || equip(x) === fq) && words.every(w => `${all[x].n} ${all[x].m} ${EQUIP[equip(x)] || ""}${isWarm(x) ? " warm up" : ""} ${ALSO[x] || ""}`.toLowerCase().includes(w)));
     let html = "", letter = "";
     if (!typed && !fm && !fq && recent.length) html = `<h3>Recent</h3>${recent.map(li).join("")}`;
     for (const x of hits) { const c = all[x].n[0].toUpperCase(); if (!typed && c !== letter) html += `<h3>${esc(letter = c)}</h3>`; html += li(x); }
@@ -259,7 +259,7 @@ function editExercise(x, name, cb, m) {
 /* ---------- rest timer ---------- */
 let endAt = 0, tickId = 0, audio = null, typed = null;
 /* Typing reps ticks the set, so the rest starts when the field is left, or when the tick is tapped to confirm. typed: {t: that set, x, ran} */
-const restAfter = x => { unlockAudio(); if (!(CATALOG[x] || {}).warm) rest(S.set.rest); };
+const restAfter = x => { unlockAudio(); if (!isWarm(x)) rest(S.set.rest); };
 const restTyped = () => { if (!typed.ran) { typed.ran = true; restAfter(typed.x); } };
 function rest(sec) {
   if (!sec) return;

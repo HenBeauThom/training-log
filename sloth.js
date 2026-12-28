@@ -41,6 +41,28 @@ const MOVES = {
     const Y = (4 * y - hy) / 3, rope = `<path d="M${r1(60 - hx - 5)} ${r1(hy)}C${r1(60 - hx - 12)} ${r1(Y)} ${r1(60 + hx + 12)} ${r1(Y)} ${r1(60 + hx + 5)} ${r1(hy)}" stroke="${PAD}" stroke-width="2.6"/>`;
     return { front: 1, round: 1, s: .9, still: .12, p: [pose, pose], back: at < .5 ? rope : "", over: at < .5 ? "" : rope };      // up behind, down in front
   },
+  /* warm-up machines. Feet and hands follow the parts they rest on */
+  tread: (q, at = 0) => { const M = MOVES.run(q, at); return { round: 1, s: .9, p: M.p.map(o => mix(o, { h: [52, o.h[1] - 7] })), back: line([96, 104], [102, 50], 4) + pad([95, 51], [108, 47]) + line([99, 66], [84, 66], 3), over: line([16, 107], [104, 107], 7) + [0, 1, 2, 3].map(i => { const x = 20 + (i * 20 + 80 - at * 80) % 80; return line([x, 107], [x + 5, 107], 1.6, "var(--card)"); }).join("") }; },
+  ellip: (q, at = 0) => {
+    const v = dir(at * 360), a = add([54, 98], [v[0] * 13, v[1] * 4], 1), b = add([54, 98], [v[0] * -13, v[1] * -4], 1), ha = [83 - v[0] * 7, 52], hb = [83 + v[0] * 7, 52], pose = { h: [54, 69], t: 6, n: -4, f: a, f2: b, a: ha, a2: hb };
+    const arm = (h, f) => line(h, [90, 80], 3) + line([90, 80], [90 - (h[0] - 83) * .6, 94], 3) + line([f[0] - 8, f[1] + 4], [90 - (h[0] - 83) * .6, 94], 4, PAD);
+    return { round: 1, s: 1.7, p: [pose, pose], back: `<circle cx="102" cy="94" r="13" stroke="${INK}" stroke-width="3"/>` + line([102, 94], add([102, 94], v, 11), 2) + line([20, 111], [114, 111], 4) + line([90, 111], [94, 46], 3) + pad([90, 45], [100, 41]) + arm(hb, b), over: arm(ha, a) };
+  },
+  rower: (q, at = 0) => ({ s: 2.4, p: [{ h: [61, 91], t: 24, n: -14, f: [80, 97], r: [27, 11] }, { h: [47, 91], t: -16, n: 8, f: [80, 97], r: [13, 15] }], hold: "grip", from: [96, 80],
+    back: line([14, 102], [98, 102], 4) + line([20, 102], [20, 111], 3) + line([92, 102], [92, 111], 3) + pad([between(61, 47, at) - 7, 98], [between(61, 47, at) + 7, 98]) + `<circle cx="103" cy="88" r="13" fill="${PAD}" stroke="none"/><circle cx="103" cy="88" r="4" fill="var(--card)" stroke="none"/>` + line([84, 90], [79, 103], 4) }),
+  bike: (q, at = 0) => {
+    const air = q === "air", w = at * Math.PI * 2, v = dir(90 - at * 360), a = add([57, 92], v, 7), b = add([57, 92], v, -7), sway = air ? Math.cos(w) * 6 : 0, ha = [84 + sway, 58], hb = [84 - sway, 58], R = air ? 17 : 12, c = [96, air ? 88 : 92];
+    const pose = { h: [47, 67], t: air ? 16 : 30, n: air ? -12 : -24, f: a, f2: b, a: ha, a2: hb };
+    const spin = [0, 45, 90, 135].slice(0, air ? 4 : 2).map(d => { const u = dir(d * (air ? 1 : 2) - at * 360); return line(add(c, u, R - 2), add(c, u, 2 - R), air ? 2 : 1.2, air ? PAD : INK); }).join("");
+    return { round: 1, s: 1.3, p: [pose, pose], back: `<circle cx="${c[0]}" cy="${c[1]}" r="${R}" stroke="${INK}" stroke-width="3"/>` + spin + line([28, 111], [112, 111], 4) + line([44, 111], [47, 77], 4) + line([57, 92], [44, 100], 3) + line([57, 92], c, 3) + line(c, [c[0] - 4, 111], 3) + line([40, 76], [54, 76], 5) + line([84, 74], c, 3) + (air ? line([86, 82], hb, 3) + line([86, 82], ha, 3) : line([84, 74], [84, 56], 3) + line([80, 58], [89, 55], 3)) + line(a, b, 2.4) };
+  },
+  airbike: (q, at) => MOVES.bike("air", at),
+  stairs: (q, at = 0) => {
+    const c = Math.cos(at * Math.PI * 2) * 8, a = [62, 95 - c], b = [62, 95 + c], pose = { h: [54, 68], t: 12, n: -8, f: a, f2: b, a: [82, 60] }, lever = f => line([104, 98], [f[0] - 2, f[1] + 4], 4, PAD) + line([f[0] - 5, f[1] + 4], [f[0] + 10, f[1] + 3], 5);
+    return { round: 1, s: 1.8, still: .05, p: [pose, pose], back: line([34, 111], [114, 111], 4) + line([104, 111], [98, 44], 4) + pad([92, 45], [104, 41]) + line([101, 74], [78, 61], 3) + lever(b), over: lever(a) };
+  },
+  ski: () => ({ s: 2, p: [mix(stand, { h: [54, 77], t: 8, n: -8, f: [54, 110], A: [128, 150] }), { h: [44, 86], t: 50, n: -28, f: [54, 110], A: [6, -24] }], hold: "grip", both: 1, from: [98, 14],
+    back: line([102, 10], [102, 111], 5) + line([88, 111], [116, 111], 4) + `<circle cx="102" cy="62" r="11" fill="${PAD}" stroke="none"/><circle cx="102" cy="62" r="3.5" fill="var(--card)" stroke="none"/>` }),
   yoga: () => ({ round: 1, rest: .45, s: 17, back: line([8, 113], [114, 113], 4, PAD), p: [
     { h: [54, 77], t: -3, n: 0, f: [54, 110], f2: [56, 110], a: [74, 15], a2: [72, 14] },
     { h: [46, 77], t: 112, n: 0, f: [50, 110], f2: [52, 110], a: [66, 110], a2: [66, 110] },
@@ -132,9 +154,10 @@ const MOVES = {
 
 /* Which move suits an exercise: the first line whose words are in its name. This also covers names people make up. */
 const MATCH = [
+  ["tread", /treadmill|running machine/], ["ellip", /elliptical|cross.?trainer/], ["rower", /rowing machine|\brower|\berg\b/], ["airbike", /air ?bike|assault/], ["bike", /\bbike|spinning/], ["stairs", /\bstair/], ["ski", /\bski\b|ski.?erg/],
   ["wallsit", /wall sit/], ["nordic", /nordic/], ["legpress", /leg press|single-leg press|calf press/], ["seatcurl", /seated leg curl/], ["standcurl", /standing leg curl/], ["legcurl", /leg curl|hamstring|glute-ham/], ["legext", /leg extension|leg ext|knee extension|single-leg extension/],
   ["seatcalf", /seated calf/], ["calf", /calf|calves|tibialis/], ["stepup", /step.?up/], ["skip", /skipping|jump(ing)? rope|skip rope/], ["jump", /jump|jacks|skip/], ["burpee", /burpee/], ["slam", /slam|wall ball/], ["ropes", /rope(s)?$|battle/], ["sled", /sled|prowler/], ["wheel", /wheel|rollout/],
-  ["climb", /climber|bear crawl/], ["thruster", /thruster/], ["clean", /clean|snatch|jerk|tyre|tire/], ["swing", /swing/], ["abduct", /cable hip abduction|side walk/], ["carry", /carry|farmer|walk$|treadmill/], ["lunge", /lunge|split squat/], ["squat", /squat/],
+  ["climb", /climber|bear crawl/], ["thruster", /thruster/], ["clean", /clean|snatch|jerk|tyre|tire/], ["swing", /swing/], ["abduct", /cable hip abduction|side walk/], ["carry", /carry|farmer|walk$/], ["lunge", /lunge|split squat/], ["squat", /squat/],
   ["openlegs", /abduct|adduct|clam/], ["donkey", /donkey|fire hydrant/], ["thrust", /hip thrust/], ["bridge", /bridge/], ["revhyper", /reverse hyper/], ["kick", /cable kickback|glute kickback/], ["hinge", /deadlift|good morning|rdl|pull-through|rack pull/],
   ["upright", /upright/], ["shrug", /shrug/], ["facepull", /face pull/], ["extrot", /rotation(?! machine)/], ["fly", /\bfly|flye|pec deck|crossover|rear delt|pull-apart/], ["lateral", /lateral|side raise/], ["frontraise", /front raise/],
   ["straightarm", /straight-arm/], ["pulldown", /pull-?.?down/], ["invrow", /inverted/], ["seatrow", /seated row|wide-grip seated|cable row|row machine/], ["pullup", /pull-?.?up|chin-?.?up|muscle.?up/], ["row", /\brow/], ["pullover", /pullover/],
