@@ -53,7 +53,11 @@ label.f{display:block;font-size:14px;color:var(--ink2);margin-bottom:12px}label.
 .brand p{margin:3px 0 0;font-weight:700;font-size:14px;line-height:1.2}
 .sess.go{flex-wrap:wrap;box-shadow:inset 0 0 0 3px var(--ring)}.sess.go .btn{margin:0 14px 14px}
 .nap{display:flex;align-items:center;gap:14px}.nap .slo{width:92px;height:92px}.nap h2{margin:0 0 4px}.nap p{margin:0}
-.past{color:var(--ink2);font-size:22px;margin-top:34px;padding-top:20px;border-top:2px solid var(--line)}
+.train h1{margin-bottom:10px}.train .range{line-height:44px}
+.slim{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;background:var(--card);border-radius:99px;padding:0 16px;min-height:44px}.slim b{font-size:15px;white-space:nowrap}.slim .dots{flex:1;margin:0}.slim .dots i{height:12px}
+.today{margin:14px -8px 0;padding:1px 8px 2px;border-radius:30px;border:3px solid var(--ring);background:color-mix(in srgb,var(--tick) 16%,transparent)}.today .sess.go{box-shadow:none}.today .dh{margin-top:14px}
+.nap.rest{margin:0 0 8px;padding:8px 14px 8px 8px;color:var(--ink2);font-size:16px}.nap.rest .slo{width:58px;height:58px;border-width:2px}.nap.rest h3{margin:0}
+.link{display:grid;place-items:center;text-decoration:none}.crew em{font:700 12px var(--sans);background:var(--tick);color:var(--ontick);border-radius:99px;padding:2px 8px;margin-left:4px}.li b.in{display:inline}.li .head-pic{width:38px;height:38px}
 .todo{display:flex;gap:12px}.todo>i{flex:none;width:32px;height:32px;border-radius:50%;background:var(--btn);color:var(--onbtn);font:700 16px/32px var(--sans);text-align:center}.todo .chips{margin:0}.todo.on{align-items:center}.todo.on h3{color:var(--ink2);margin:0}.todo.on>i{background:var(--tick) var(--chk) center/contain no-repeat}
 .crew{display:block;width:100%;text-align:left;margin-top:16px}.crew>.row+.row{margin-top:10px}.crew b{font-weight:700}.crew small{display:block;font-size:13px;color:var(--ink2)}.crew .val{font-size:18px}.champ{background:var(--soft);border-radius:18px;padding:16px 12px 10px}.champ .won{font:400 24px/1.15 var(--serif)}.king{position:relative;flex:none}.king .head-pic{width:52px;height:52px}.king+.king{margin-left:-20px}.crown{position:absolute;z-index:1;left:9px;top:-13px;width:34px;height:22px}.big-champ .won{font-size:30px}.big-champ .head-pic{width:68px;height:68px}.big-champ .crown{left:13px;top:-17px;width:42px;height:27px}.big-champ small{font-size:14px;color:var(--ink2);display:block}.big-champ .won{display:block}
 .pr{display:block;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:14px}
@@ -61,9 +65,10 @@ label.f{display:block;font-size:14px;color:var(--ink2);margin-bottom:12px}label.
 .pi{padding:8px 0 12px;border-top:1px solid var(--line)}.pi:first-child{border:0}.pi .ic{background:var(--soft)}.pi .row:first-child .ic{background:none;margin-right:-8px;color:var(--ink2)}.pi input{min-height:44px;padding:0 10px}
 
 /* week */
-.hero .range{flex:1;text-align:center;font-weight:700;background:var(--card);border-radius:99px;line-height:44px}
-.count{align-items:flex-end;margin-top:10px}.hero .big{font-size:min(43vw,168px);line-height:.92;pointer-events:none}
-.hero .of{font-family:var(--serif);font-size:30px;line-height:1;text-align:left;background:var(--card);padding:7px 14px 10px;border-radius:16px;flex:1;margin-bottom:5px}
+.range{flex:1;text-align:center;font-weight:700;background:var(--card);border-radius:99px;line-height:44px}
+.count{align-items:center;margin-top:4px}.hero p{margin:0 2px 6px;font-weight:700;font-size:14px}
+.hero .big{font-size:min(36vw,142px);line-height:.92;pointer-events:none}
+.hero .of{display:block;width:100%;font-family:var(--serif);font-size:min(6.6vw,26px);line-height:1;text-align:left;background:var(--card);padding:9px 14px 12px;border-radius:16px;margin-top:6px}
 .dots{display:flex;gap:5px;margin-top:12px}.dots i{height:18px;flex:1;border-radius:9px;background:var(--card);border:2px solid var(--edge)}.dots .on{background:var(--tick)}
 .dh{display:flex;align-items:baseline;gap:9px;margin:20px 4px 8px}.dh h2{margin:0}.dh.now h2::after{content:"Today";font:700 13px var(--sans);letter-spacing:0;background:var(--tick);color:var(--ontick);border-radius:99px;padding:4px 11px;margin-left:9px;vertical-align:5px}
 .rest{color:var(--ink2);font-size:15px;margin:0 4px}

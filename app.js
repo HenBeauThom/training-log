@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = 25;                                        // keep in step with VERSION in sw.js
+const APP_VERSION = 26;                                        // keep in step with VERSION in sw.js
 const $ = (q, el = document) => el.querySelector(q);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const view = $("#view"), sheetEl = $("#sheet");
@@ -29,7 +29,7 @@ const move = (a, i, by) => { const j = i + by; if (j >= 0 && j < a.length) a.spl
 
 let stale = false;                                            // a newer version is ready
 function refresh() {
-  if (!stale || R.tab === "session" && !/^#?(week|progress|plan|more)?$/.test(location.hash) || !$("#timer").hidden || sheetEl.open || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return false;
+  if (!stale || R.tab === "session" && !/^#?(home|week|progress|plan|more)?$/.test(location.hash) || !$("#timer").hidden || sheetEl.open || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return false;
   stale = false; location.reload(); return true;
 }
 
@@ -37,11 +37,11 @@ function refresh() {
 function route() {
   shut();
   if (refresh()) return;
-  const p = (location.hash.slice(1) || "week").split("/");
+  const p = (location.hash.slice(1) || "home").split("/");
   R = { tab: p[0], a: p[1], b: p[2] };
-  if (!SCREENS[R.tab]) R = { tab: "week" };
+  if (!SCREENS[R.tab]) R = { tab: "home" };
   document.querySelectorAll("#tabs a").forEach(a => {
-    const on = a.hash === "#" + (R.tab === "session" ? "week" : R.tab);
+    const on = a.hash === "#" + ({ session: "week", plan: "more" }[R.tab] || R.tab);
     a.classList.toggle("on", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
   render(); scrollTo(0, 0); awake();
@@ -56,25 +56,34 @@ const describe = s => s.kind === "gym" ? s.items.length + (s.items.length === 1 
   : [s.kind === "yoga" && s.yt, s.kind === "yoga" && s.yl, s.kind !== "yoga" && num(s.km) ? num(s.km) + " km" : "", num(s.min) ? num(s.min) + " min" : ""].filter(Boolean).join(", ");
 function weekScreen() {
   const w = week(cur), done = w.s.filter(s => s.done).length, now = mondayOf(today());
-  const goal = goalOf(), mostlyOff = offDays(cur) >= OFF_DAYS, fresh = !S.plan.length && !w.s.length;
-  const row = (s, isToday) => `<div class="card sess${isToday && !s.done ? " go" : ""}"><a href="#session/${cur}/${s.id}"><h3>${esc(s.title)}</h3><span class="mut">${esc([describe(s), s.sub].filter(Boolean).join(" · "))}</span></a>
-        <button class="ic" data-a="smenu" data-v="${s.id}" aria-label="Options for ${esc(s.title)}">⋯</button>
-        <button class="tick" data-a="done" data-v="${s.id}" aria-pressed="${!!s.done}" aria-label="${esc(s.title)} done"><i></i></button>${isToday && !s.done ? `<button class="btn" data-a="start" data-v="${s.id}">${started(s) ? "Carry on" : s.kind === "gym" ? "Start" : "Log it"}</button>` : ""}</div>`;
+  const goal = goalOf(), fresh = !S.plan.length && !w.s.length;
   const day = d => {
-    const date = plus(cur, d), here = w.s.filter(s => s.day === d), isToday = date === today(), next = isToday && !here.length && w.s.filter(s => s.day > d && !s.done).sort((a, b) => a.day - b.day)[0];
-    return `<div class="dh${isToday ? " now" : ""}"><h2>${DAYS[d]}</h2><span class="mut">${fmt(date)}${S.steps[date] ? ", " + S.steps[date].toLocaleString() + " steps" : ""}</span>${offOn(date) ? `<button class="flag" data-a="off" data-v="${esc(offOn(date).id)}">${OFF[offOn(date).kind].join(" ")}</button>` : ""}</div>`
-      + (here.length ? here.map(s => row(s, isToday)).join("") : isToday ? `<div class="card nap">${pal("sleep")}<div class="grow"><h3>Rest day</h3><p class="mut">${next ? `Sloths swear by them. Next up: ${esc(next.title)} on ${DAYS[next.day]}.` : "Sloths swear by them."}</p></div></div>` : `<p class="rest">Rest day</p>`);
+    const date = plus(cur, d), here = w.s.filter(s => s.day === d), isToday = date === today();
+    return `<section class="${isToday ? "today" : ""}"><div class="dh${isToday ? " now" : ""}"><h2>${DAYS[d]}</h2><span class="mut">${fmt(date)}${S.steps[date] ? ", " + S.steps[date].toLocaleString() + " steps" : ""}</span>${offOn(date) ? `<button class="flag" data-a="off" data-v="${esc(offOn(date).id)}">${OFF[offOn(date).kind].join(" ")}</button>` : ""}</div>`
+      + (here.map(s => `<div class="card sess${isToday && !s.done ? " go" : ""}"><a href="#session/${cur}/${s.id}"><h3>${esc(s.title)}</h3><span class="mut">${esc([describe(s), s.sub].filter(Boolean).join(" · "))}</span></a>
+        <button class="ic" data-a="smenu" data-v="${s.id}" aria-label="Options for ${esc(s.title)}">⋯</button>
+        <button class="tick" data-a="done" data-v="${s.id}" aria-pressed="${!!s.done}" aria-label="${esc(s.title)} done"><i></i></button>${isToday && !s.done ? startBtn(cur, s) : ""}</div>`).join("") || `<div class="card nap rest">${pal("sleep")}<h3>Rest day</h3></div>`) + `</section>`;
   };
-  /* This week opens on today. Days already gone are still there, underneath. */
-  const now0 = cur === now ? DAYS.findIndex((_, d) => plus(cur, d) === today()) : 0, all = DAYS.map((_, d) => d);
-  const days = fresh ? "" : cur !== now ? all.map(day).join("") : day(now0) + groupCard() + all.slice(now0 + 1).map(day).join("") + (now0 ? `<h2 class="past">Earlier this week</h2>` + all.slice(0, now0).map(day).join("") : "");
-  return `<header class="glass home"><div class="brand"><img src="icons/${skinOf(S.set)}-180.png" alt="" width="52" height="52"><div><h1>Sloth Fitness</h1><p>You filthy sloth, you</p></div></div>${fresh ? "" : `<section class="hero"><div class="row"><button class="ic" data-a="wk" data-v="-7" aria-label="Previous week">‹</button><div class="range">${fmt(cur)} to ${fmt(plus(cur, 6))}</div><button class="ic" data-a="wk" data-v="7" aria-label="Next week">›</button></div>
-    <div class="row count"><span class="big">${done}</span><button class="of" data-a="goal" aria-label="${done} of ${goal} sessions. Change your weekly goal">${mostlyOff ? "done, with time off" : done >= goal ? "Weekly goal hit!" : `of ${goal} sessions this week`.replace(cur === now ? "" : " this week", "")}</button></div>
-    <div class="dots" aria-hidden="true">${Array.from({ length: Math.max(goal, done) }, (_, i) => `<i class="${i < done ? "on" : ""}"></i>`).join("")}</div></section>`}</header>${welcome()}
+  return `<header class="glass train"><h1>Train</h1><div class="row"><button class="ic" data-a="wk" data-v="-7" aria-label="Previous week">‹</button><div class="range">${fmt(cur)} to ${fmt(plus(cur, 6))}</div><button class="ic" data-a="wk" data-v="7" aria-label="Next week">›</button></div>
+    ${fresh ? "" : `<button class="slim" data-a="goal" aria-label="${done} of ${goal} sessions. Change your weekly goal"><b>${done} of ${goal} sessions</b>${dots(done, goal)}</button>`}</header>
     ${cur !== now ? `<button class="btn sec" data-a="now">Back to this week</button>` : ""}
-    ${days}
-    ${fresh ? `<button class="btn sec" data-a="addsess">Or just log one session</button>` : `<button class="btn sec" style="margin-top:24px;background:var(--card)" data-a="addsess">Add a session this week</button>
-    <button class="btn sec" style="background:var(--card)" data-a="off">Excuses (holiday, illness, injury)</button>`}`;
+    ${fresh ? setUpCard : DAYS.map((_, d) => day(d)).join("")}
+    <button class="btn sec" style="margin-top:24px;background:var(--card)" data-a="addsess">Add a session this week</button>
+    <button class="btn sec" style="background:var(--card)" data-a="off">Excuses (holiday, illness, injury)</button>`;
+}
+const dots = (done, goal) => `<span class="dots" aria-hidden="true">${Array.from({ length: Math.max(goal, done) }, (_, i) => `<i class="${i < done ? "on" : ""}"></i>`).join("")}</span>`;
+const startBtn = (k, s) => `<button class="btn" data-a="start" data-k="${k}" data-v="${s.id}">${started(s) ? "Carry on" : s.kind === "gym" ? "Start" : "Log it"}</button>`;
+
+/* ---------- HOME: this week at a glance, today, and the group ---------- */
+function homeScreen() {
+  cur = mondayOf(today());                                    // so Train opens on this week too
+  const w = week(cur), done = w.s.filter(s => s.done).length, goal = goalOf(), steps = weekSteps(cur), fresh = !S.plan.length && !w.s.length;
+  const d0 = DAYS.findIndex((_, d) => plus(cur, d) === today()), here = w.s.filter(s => s.day === d0), next = w.s.filter(s => s.day > d0 && !s.done).sort((a, b) => a.day - b.day)[0];
+  const now = here.map(s => `<div class="card sess${s.done ? "" : " go"}"><a href="#session/${cur}/${s.id}"><h3>${esc(s.title)}</h3><span class="mut">${esc([s.done ? "Done" : "", describe(s), s.sub].filter(Boolean).join(" · "))}</span></a>${s.done ? `<span class="tick" aria-pressed="true"><i></i></span>` : startBtn(cur, s)}</div>`).join("")
+    || `<div class="card nap">${pal("sleep")}<div class="grow"><h3>Rest day</h3><p class="mut">${next ? `Sloths swear by them. Next up: ${esc(next.title)} on ${DAYS[next.day]}.` : "Sloths swear by them."}</p></div></div>`;
+  return `<header class="glass home"><div class="brand"><img src="icons/${skinOf(S.set)}-180.png" alt="" width="52" height="52"><div><h1>Sloth Fitness</h1><p>You filthy sloth, you</p></div></div>${fresh ? "" : `<section class="hero"><div class="row count"><span class="big">${done}</span><div class="grow"><p>So far this week</p><button class="of" data-a="goal" aria-label="${done} of ${goal} sessions. Change your weekly goal">${offDays(cur) >= OFF_DAYS ? "sessions, with time off" : done >= goal ? "Weekly goal hit!" : `of ${goal} sessions`}</button>${steps ? `<button class="of" data-a="mysteps">${steps.toLocaleString()} steps</button>` : ""}</div></div>
+    ${dots(done, goal)}</section>`}</header>${welcome()}
+    ${fresh ? `<button class="btn sec" data-a="addsess">Or just log one session</button>` : `<div class="dh"><h2>Today</h2><span class="mut">${DAYS[d0]} ${fmt(today())}</span></div>${now}`}${groupCards()}`;
 }
 
 /* ---------- the welcome: a short list for someone new, which goes once it's done ---------- */
@@ -95,7 +104,7 @@ function goalSheet() {
 const setUpCard = `<div class="card"><h3>Create your gym schedule</h3><p class="mut">Choose what you do on each day of a usual week. It's then ready for you every week, and you can change it at any time.</p><button class="btn" data-a="setup">Create my schedule</button></div>`;
 const USUAL = [["Push", "gym"], ["Pull", "gym"], ["Legs", "gym"], ["Upper body", "gym"], ["Lower body", "gym"], ["Full body", "gym"], ["Gym session", "gym"], ["Run", "cardio"], ["Cycle", "cardio"], ["Yoga", "yoga"], ["Activity", "other"]];
 function setUp() {
-  sheet(`<h2>Your usual week</h2><p class="mut">Leave a day as it is to rest. You add the exercises next, and can put a second session on a day in Plan.</p>${DAYS.map((n, d) => `<label class="day"><span>${n}</span><select data-d="${d}"><option value="">Rest day</option>${USUAL.map(([t], i) => `<option value="${i}">${t}</option>`).join("")}</select></label>`).join("")}
+  sheet(`<h2>Your usual week</h2><p class="mut">Leave a day as it is to rest. You add the exercises next, and can put a second session on a day afterwards.</p>${DAYS.map((n, d) => `<label class="day"><span>${n}</span><select data-d="${d}"><option value="">Rest day</option>${USUAL.map(([t], i) => `<option value="${i}">${t}</option>`).join("")}</select></label>`).join("")}
     <button class="btn" data-a="ok">Create my schedule</button><button class="btn sec" data-a="no">Not now</button>`, {
     ok() {
       const add = [...sheetEl.querySelectorAll("[data-d]")].filter(e => e.value).map(e => ({ id: uid(), day: +e.dataset.d, title: USUAL[e.value][0], sub: "", kind: USUAL[e.value][1], items: [] }));
@@ -412,7 +421,7 @@ function bodyView() {
 /* ---------- PLAN ---------- */
 function planScreen() {
   const p = S.plan.find(q => q.id === R.a);
-  if (!p) return `<header class="glass"><h1>Your usual week</h1></header><p class="mut">Each new week starts from this. To change one week only, open that session in Train instead.</p>${S.plan.length ? "" : setUpCard}
+  if (!p) return `<header class="glass head"><a class="ic" href="#more" aria-label="Back to More">‹</a><h1>Weekly plan</h1></header><p class="mut">Each new week starts from this. To change one week only, open that session in Train instead.</p>${S.plan.length ? "" : setUpCard}
     ${DAYS.map((n, d) => S.plan.filter(q => q.day === d).map((q, i) => `${i ? "" : `<h2>${n}</h2>`}<a class="card" style="display:flex;text-decoration:none;align-items:center;margin-bottom:8px" href="#plan/${q.id}"><span class="grow"><h3>${esc(q.title)}</h3><span class="mut">${esc([q.kind === "gym" ? q.items.map(t => exName(t.x)).join(", ") || "Tap to add exercises" : "", q.sub].filter(Boolean).join(" · "))}</span></span></a>`).join("")).join("")}
     ${S.plan.length ? `<button class="btn" style="margin-top:20px" data-a="newplan">Add a session to every week</button>` : ""}
     ${Object.keys(S.ex).length ? `<h2>Exercises</h2><button class="btn sec" style="background:var(--card)" data-a="lib">Edit your exercise list</button>` : ""}`;
@@ -444,6 +453,7 @@ function library() {
 function moreScreen() {
   const n = Object.keys(S.weeks).filter(k => S.weeks[k].s.some(started)).length;
   return `<header class="glass"><h1>More</h1></header>
+    <div class="card"><h3>Weekly plan</h3><p class="mut">${S.plan.length ? `${S.plan.length} ${S.plan.length === 1 ? "session" : "sessions"} in your usual week.` : "What you do in a usual week. Nothing in it yet."}</p><a class="btn link" href="#plan">Change weekly plan</a></div>
     <div class="card"><h3>Skin</h3><div class="skins">${Object.keys(SKINS).map(k => `<button data-a="skin" data-v="${k}" data-skin="${k}" data-mode="${shade(S.set)}" aria-pressed="${k === skinOf(S.set)}"><img src="icons/${k}-180.png" alt="" width="54" height="54"><b>${SKINS[k]}</b></button>`).join("")}</div>${chips("mode", MODES, modeOf(S.set), true)}</div>
     <div class="card"><h3>Weekly goal</h3><p class="mut">The number of sessions that makes a good week.</p>${chips("setgoal", [1, 2, 3, 4, 5, 6, 7].map(n => [n, n]), goalOf(), true)}</div>
     ${accountCard()}<div class="card"><h3>Rest timer</h3><p class="mut">Starts when you tick a set.</p>${chips("rest", [[0, "Off"], [60, "1:00"], [90, "1:30"], [120, "2:00"], [180, "3:00"]], S.set.rest, true)}<p class="mut">Sound when it ends</p>${chips("sound", [[1, "On"], [0, "Off"]], S.set.sound ? 1 : 0)}</div>
@@ -468,13 +478,13 @@ function csv() {
 }
 
 /* ---------- actions ---------- */
-const SCREENS = { week: weekScreen, session: sessionScreen, progress: progressScreen, plan: planScreen, more: moreScreen };
+const SCREENS = { home: homeScreen, week: weekScreen, session: sessionScreen, progress: progressScreen, plan: planScreen, more: moreScreen };
 const at = e => +e.closest("[data-i]").dataset.i;
 const plan = () => S.plan.find(q => q.id === R.a);
 const changed = p => { planChanged(p.id); commit(); render(); };
 const ACT = {
   heads: headSheet,
-  start(e) { location.hash = `session/${cur}/${e.dataset.v}`; }, goal: goalSheet, solo() { S.set.solo = 1; commit(); render(); },
+  start(e) { location.hash = `session/${e.dataset.k}/${e.dataset.v}`; }, mysteps() { ui.seg = "Body"; location.hash = "progress"; }, goal: goalSheet, solo() { S.set.solo = 1; commit(); render(); },
   group() { ui.seg = "Group"; ui.gw = 0; location.hash = "progress"; },
   try(e) {
     const s = found(), it = s.items[at(e)]; touch(R.a);
