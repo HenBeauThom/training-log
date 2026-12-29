@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = 31;                                        // keep in step with VERSION in sw.js
+const APP_VERSION = 32;                                        // keep in step with VERSION in sw.js
 const $ = (q, el = document) => el.querySelector(q);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const view = $("#view"), sheetEl = $("#sheet");
@@ -44,6 +44,7 @@ function route() {
     const on = a.hash === "#" + ({ session: "week", plan: "more" }[R.tab] || R.tab);
     a.classList.toggle("on", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
+  document.body.classList.toggle("work", R.tab === "session");      // no tab bar during a workout
   render(); scrollTo(0, 0); awake();
 }
 function render() { wear(S.set); draw = null; view.innerHTML = SCREENS[R.tab](); if (draw) draw(); }
@@ -62,7 +63,7 @@ function weekScreen() {
     return `<section class="${isToday ? "today" : ""}"><div class="dh${isToday ? " now" : ""}${isToday || offOn(date) ? " two" : ""}"><h2>${DAYS[d]}</h2><span class="mut">${fmt(date)}${S.steps[date] ? ", " + S.steps[date].toLocaleString() + " steps" : ""}</span>${offOn(date) ? `<button class="flag" data-a="off" data-v="${esc(offOn(date).id)}">${OFF[offOn(date).kind].join(" ")}</button>` : ""}</div>`
       + (here.map(s => `<div class="card sess${isToday && !s.done ? " go" : ""}"><a href="#session/${cur}/${s.id}"><h3>${esc(s.title)}</h3><span class="mut">${esc([describe(s), s.sub].filter(Boolean).join(" · "))}</span></a>
         <button class="ic" data-a="smenu" data-v="${s.id}" aria-label="Options for ${esc(s.title)}">⋯</button>
-        <button class="tick" data-a="done" data-v="${s.id}" aria-pressed="${!!s.done}" aria-label="${esc(s.title)} done"><i></i></button>${isToday && !s.done ? startBtn(cur, s) : ""}</div>`).join("") || `<div class="card nap rest">${pal("sleep")}<h3 class="grow">Rest day</h3><button class="chip" data-a="addsess" data-d="${d}" aria-label="Add a session on ${DAYS[d]}">+ Add session</button></div>`) + `</section>`;
+        ${isToday && !s.done ? startBtn(cur, s) : `<button class="tick" data-a="done" data-v="${s.id}" aria-pressed="${!!s.done}" aria-label="${esc(s.title)} done"><i></i></button>`}</div>`).join("") || `<div class="card nap rest">${pal("sleep")}<h3 class="grow">Rest day</h3><button class="chip" data-a="addsess" data-d="${d}" aria-label="Add a session on ${DAYS[d]}">+ Add session</button></div>`) + `</section>`;
   };
   return `<header class="glass train"><div class="brand"><img src="icons/${skinOf(S.set)}-180.png" alt="" width="52" height="52"><h1>Train</h1></div><div class="row"><button class="ic" data-a="wk" data-v="-7" aria-label="Previous week">‹</button><div class="range">${fmt(cur)} to ${fmt(plus(cur, 6))}</div><button class="ic" data-a="wk" data-v="7" aria-label="Next week">›</button></div>
     ${fresh ? "" : `<button class="slim" data-a="goal" aria-label="${done} of ${goal} sessions. Change your weekly goal"><b>${done} of ${goal} sessions</b>${dots(done, goal)}</button>`}</header>
@@ -192,16 +193,17 @@ function sessionScreen() {
       ${it.sets.map((t, j) => `<div class="set str" data-j="${j}"><button class="btn" data-a="stretch">${counts(t) ? "Stretch again" : `Start ${stretchMins(it)} min`}</button><button class="ok" data-a="set" aria-pressed="${!!counts(t)}" aria-label="Stretch done"></button></div>`).join("")}</section>`;
     const last = lastTime(it.x, date, s.id), bw = (S.ex[it.x] || {}).bw, tip = !s.done && !it.sets.every(counts) && nextStep(it, last, date);
     return `<section class="card ex" data-i="${i}"><div class="row"><button data-a="xmenu" tabindex="-1" aria-hidden="true">${slo(it.x)}</button><div class="grow"><h3>${esc(exName(it.x))}</h3><p class="last">${it.reps ? "Aim for " + esc(it.reps) + " " + unit(it.x) : timed(it.x) ? "No target" : "No rep target"}${last ? `<br>Last time, ${fmt(last.d)}: <b>${short(it.x, last.sets)}</b>` : ""}</p></div>
-      <button class="ic" data-a="xmenu" aria-label="Change ${esc(exName(it.x))}">⋯</button></div>${tip ? `<p class="tip2">${esc(tip.say)}${tip.w && it.sets.some(t => !counts(t) && num(t.w) !== tip.w) ? `<button data-a="try" data-v="${tip.w}">Try ${tip.w} kg</button>` : ""}</p>` : ""}
+      <button class="ic" data-a="xmenu" aria-label="Change ${esc(exName(it.x))}">⋯</button></div>${tip ? `<p class="tip2">${tip.w ? `<b>Try ${tip.w} kg${bw ? " added" : ""}.</b> ` : ""}${esc(tip.say)}</p>` : ""}
       ${it.sets.map((t, j) => {
-        const q = last && (last.sets[j] || last.sets[last.sets.length - 1]);
-        return `<div class="set${timed(it.x) ? " one" : ""}" data-j="${j}"><span>${j + 1}</span>${timed(it.x) ? "" : `<div class="fld"><input data-f="w" inputmode="decimal" autocomplete="off" aria-label="Weight, set ${j + 1}" value="${esc(t.w)}" placeholder="${q ? num(q.w) : bw ? 0 : ""}"><u>${bw ? "+kg" : "kg"}</u></div>`}<div class="fld"><input data-f="r" inputmode="${timed(it.x) ? "decimal" : "numeric"}" autocomplete="off" aria-label="${timed(it.x) ? "Minutes" : "Reps"}, set ${j + 1}" value="${esc(t.r)}" placeholder="${q ? num(q.r) : ""}"><u>${unit(it.x)}</u></div><button class="ok" data-a="set" aria-pressed="${!!counts(t)}" aria-label="Set ${j + 1} done"></button>${isBest(it.x, t, R.a, s.id, date) ? `<div class="pb">New best</div>` : ""}</div>`;
+        const q = suggest(it, j, last, tip);
+        return `<div class="set${timed(it.x) ? " one" : ""}" data-j="${j}"><span>${j + 1}</span>${timed(it.x) ? "" : `<div class="fld${bw ? " more" : ""}"><input data-f="w" inputmode="decimal" autocomplete="off" aria-label="Weight, set ${j + 1}" value="${esc(t.w)}" placeholder="${q.w}"><u>${bw ? "kg<br>added" : "kg"}</u></div>`}<div class="fld"><input data-f="r" inputmode="${timed(it.x) ? "decimal" : "numeric"}" autocomplete="off" aria-label="${timed(it.x) ? "Minutes" : "Reps"}, set ${j + 1}" value="${esc(t.r)}" placeholder="${q.r}"><u>${unit(it.x)}</u></div><button class="ok" data-a="set" aria-pressed="${!!counts(t)}" aria-label="Set ${j + 1} done"></button>${isBest(it.x, t, R.a, s.id, date) ? `<div class="pb">New best</div>` : ""}</div>`;
       }).join("")}
       <div class="links"><button data-a="addset">Add set</button>${it.sets.length > 1 ? `<button data-a="cutset">Remove last set</button>` : ""}</div></section>`;
   }).join("") + `<button class="btn sec" style="background:var(--card)" data-a="addex">Add exercise</button>
     ${s.custom ? `<button class="btn sec" style="background:var(--card)" data-a="keep">Do these exercises every week</button>` : ""}
     ${note}` + fin;
 }
+const suggested = (s, it, j) => { const date = plus(R.a, s.day), last = lastTime(it.x, date, s.id); return suggest(it, j, last, !s.done && nextStep(it, last, date)); };
 const pace = s => num(s.km) && num(s.min) ? (p => `${Math.floor(p / 60)}:${String(p % 60).padStart(2, "0")} per km, ${round(num(s.km) / num(s.min) * 60, 1)} km/h`)(Math.round(num(s.min) * 60 / num(s.km))) : "";
 
 function exerciseMenu(s, i) {
@@ -387,8 +389,8 @@ function overview() {
     ${chartCard("c2", "Weight lifted each week", "Weight × reps over every set, in kg.")}
     ${w.some(r => r.km) ? chartCard("c3", "Distance each week", "") : ""}
     <h2>Time off</h2><div class="card list">${offs.map(f => `<button class="li" data-a="off" data-v="${esc(f.id)}"><span class="grow"><b>${OFF[f.kind].join(" ")}</b><small>${esc([span(f), f.note].filter(Boolean).join(" · "))}</small></span></button>`).join("") || `<p class="mut" style="padding:12px 0 0">Nothing flagged in this period.</p>`}<button class="btn sec" style="margin:8px 0 12px" data-a="off">Excuses (holiday, illness, injury)</button></div>
-    <h2>What's moving</h2><p class="mut" style="margin:0 2px 8px">Your last few sessions against your first few in this period. Tap one for its chart.</p>
-    <div class="card list">${tr.map(t => `<button class="li" data-a="openx" data-v="${esc(t.x)}"><span class="grow"><b>${esc(exName(t.x))}</b><small>${METRICS[t.m].n}</small></span>${spark(t.p)}<span class="val" style="width:52px">${pct(t.pct)}</span></button>`).join("") || `<p class="mut" style="padding:12px 0">Needs at least four sessions of an exercise in this period.</p>`}</div>`;
+    <h2>What's moving</h2><p class="mut" style="margin:0 2px 8px">Your last few sessions against your first few in this period, by estimated max unless it says otherwise. Tap one for its chart.</p>
+    <div class="card list">${tr.map(t => `<button class="li" data-a="openx" data-v="${esc(t.x)}"><span class="grow"><b>${esc(exName(t.x))}</b>${t.m === "e1rm" ? "" : `<small>${METRICS[t.m].n}</small>`}</span>${spark(t.p)}<span class="val" style="width:52px">${pct(t.pct)}</span></button>`).join("") || `<p class="mut" style="padding:12px 0">Needs at least four sessions of an exercise in this period.</p>`}</div>`;
 }
 function exerciseView() {
   const xs = Object.keys(S.ex).filter(x => history(x).length).sort((a, b) => S.ex[a].n.localeCompare(S.ex[b].n));
@@ -455,12 +457,12 @@ function library() {
 function moreScreen() {
   const n = Object.keys(S.weeks).filter(k => S.weeks[k].s.some(started)).length;
   return `<header class="glass"><h1>More</h1></header>
-    <div class="card"><h3>Weekly plan</h3><p class="mut">${S.plan.length ? `${S.plan.length} ${S.plan.length === 1 ? "session" : "sessions"} in your usual week.` : "What you do in a usual week. Nothing in it yet."}</p><a class="btn link" href="#plan">Change weekly plan</a></div>
+    <div class="card"><h3>Weekly plan</h3><p class="mut">${S.plan.length ? `${S.plan.length} ${S.plan.length === 1 ? "session" : "sessions"} in your usual week.` : "What you do in a usual week. Nothing in it yet."}</p><a class="btn sec link" href="#plan">Change weekly plan</a></div>
     <div class="card"><h3>Skin</h3><div class="skins">${Object.keys(SKINS).map(k => `<button data-a="skin" data-v="${k}" data-skin="${k}" data-mode="${shade(S.set)}" aria-pressed="${k === skinOf(S.set)}"><img src="icons/${k}-180.png" alt="" width="54" height="54"><b>${SKINS[k]}</b></button>`).join("")}</div>${chips("mode", MODES, modeOf(S.set), true)}</div>
     <div class="card"><h3>Weekly goal</h3><p class="mut">The number of sessions that makes a good week.</p>${chips("setgoal", [1, 2, 3, 4, 5, 6, 7].map(n => [n, n]), goalOf(), true)}</div>
     ${accountCard()}<div class="card"><h3>Rest timer</h3><p class="mut">Starts when you tick a set.</p>${chips("rest", [[0, "Off"], [60, "1:00"], [90, "1:30"], [120, "2:00"], [180, "3:00"]], S.set.rest, true)}<p class="mut">Sound when it ends</p>${chips("sound", [[1, "On"], [0, "Off"]], S.set.sound ? 1 : 0)}</div>
     <div class="card"><h3>Backup</h3><p class="mut">Your log, ${n} ${n === 1 ? "week" : "weeks"} so far, ${C.uid ? "is kept on this phone and in your account. A file of your own is an optional extra." : "is stored only on this phone. Deleting the app deletes it, so save a copy now and then."} ${S.backup ? "Last backup: " + fmt(S.backup) + "." : "No backup yet."}</p>
-    <button class="btn" data-a="export">Save a backup</button><button class="btn sec" data-a="csv">Export sets as a spreadsheet</button>
+    <button class="btn sec" data-a="export">Save a backup</button><button class="btn sec" data-a="csv">Export sets as a spreadsheet</button>
     <label class="btn sec" style="display:grid;place-items:center;cursor:pointer">Load a backup<input type="file" id="file" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px;min-height:0"></label></div>
     <p class="mut" style="text-align:center">Version ${APP_VERSION}. Updates install by themselves when you have signal.</p>`;
 }
@@ -488,11 +490,6 @@ const ACT = {
   heads: headSheet,
   start(e) { location.hash = `session/${e.dataset.k}/${e.dataset.v}`; }, mysteps() { ui.seg = "Body"; location.hash = "progress"; }, goal: goalSheet, solo() { S.set.solo = 1; commit(); render(); },
   group() { ui.seg = "Group"; ui.gw = 0; location.hash = "progress"; },
-  try(e) {
-    const s = found(), it = s.items[at(e)]; touch(R.a);
-    for (const t of it.sets) if (!counts(t)) t.w = e.dataset.v;
-    commit(); render(); toast(e.dataset.v + " kg filled in");
-  },
   hint() { S.set.hint = 1; commit(); render(); },
   off(e) { timeOff(e.dataset.v || ""); },
   wk(e) { cur = plus(cur, +e.dataset.v); render(); }, now() { cur = mondayOf(today()); render(); },
@@ -505,10 +502,10 @@ const ACT = {
     if (counts(t) && typed && typed.t === t) { restTyped(); typed = null; }
     else if (counts(t)) t.d = false;
     else {
-      const last = lastTime(it.x, plus(R.a, s.day), s.id), q = last && (last.sets[j] || last.sets[last.sets.length - 1]);
-      if (t.w === "") t.w = q ? String(num(q.w)) : S.ex[it.x] && S.ex[it.x].bw ? "0" : "";
+      const q = suggested(s, it, j);
+      if (t.w === "") t.w = q.w;
       if (stretch(it.x)) { t.r = String(stretchMins(it)); if (hold && hold.x === it.x) endTimer(); }
-      if (t.r === "" && q) t.r = String(num(q.r));
+      if (t.r === "") t.r = q.r;
       if (!num(t.r)) { commit(); render(); return toast(timed(it.x) ? "Enter your minutes first" : "Enter your reps first"); }
       t.d = true; restAfter(it.x);
     }
@@ -570,8 +567,13 @@ view.addEventListener("input", e => {
   else if ("pr" in d) { plan().items[at(t)].reps = t.value.trim(); planChanged(plan().id); commit(); }
   else if (d.p && d.p !== "kind") { plan()[d.p] = t.value; planChanged(plan().id); commit(); }
 });
+view.addEventListener("focusin", e => { if (e.target.dataset.f && e.target.value) e.target.select(); });      // so typing replaces a filled-in number
 view.addEventListener("change", e => {
   const t = e.target;
+  if (t.dataset.f === "r" && num(t.value)) {                    // reps typed, suggested weight left as it was: that is the weight
+    const s = found(), it = s.items[at(t)], row = t.closest(".set"), j = +row.dataset.j, box = row.querySelector("[data-f=w]");
+    if (box && it.sets[j].w === "") { box.value = it.sets[j].w = suggested(s, it, j).w; commit(); }
+  }
   if (t.dataset.f === "r" && typed) {
     const me = typed, s = found(), it = s.items[at(t)]; t.defaultValue = t.value;
     if (it && it.sets.includes(me.t)) praise(it, me.t);

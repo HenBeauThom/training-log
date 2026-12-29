@@ -147,7 +147,7 @@ function isBest(x, set, k, sid, date) {
 /* how strong a set is, for ranking sets of one exercise */
 const strength = (x, s) => S.ex[x].bw ? num(s.w) * 1000 + num(s.r) : e1rm(s);
 /* What to try next, from last time: go up once every set at the top weight reached the top of the target, otherwise build up to it.
-   Gives { say, w }, where w is a new weight to fill in, or nothing where there is no sensible advice. */
+   Gives { say }, or nothing where there is no sensible advice. With a new weight to try: w, the reps to start it at (r), and the lightest set it replaces (min). */
 function nextStep(it, last, date) {
   const x = it.x, e = S.ex[x] || {}, [lo, hi = lo] = (String(it.reps).match(/\d+/g) || []).map(Number);
   if (!last || !lo || hi > 30 || timed(x) || /assist/i.test(e.n) || /sec|min/i.test(it.reps)) return null;      // on an assisted machine, more weight is easier
@@ -155,13 +155,19 @@ function nextStep(it, last, date) {
   if (last.d < plus(date, -28)) return { say: "It's been a while, so ease back in" };
   if (!top) return !e.bw ? null : at.every(s => num(s.r) >= hi) ? { say: `Go for ${hi + 1} reps, or add a little weight` } : { say: `Build up to ${hi} reps on every set` };
   const up = w => round(w + (w < 15 ? 1 : equip(x) === "d" ? 2 : w >= 100 && !e.bw ? 5 : 2.5), 2), all = (sets, n) => sets.every(s => num(s.r) >= n);
-  if (all(at, hi) && at.length >= Math.min(2, it.sets.length)) return { say: `You hit ${hi} reps at ${top} kg`, w: up(top) };
+  if (all(at, hi) && at.length >= Math.min(2, it.sets.length)) return { say: `You hit ${hi} reps at ${top} kg`, w: up(top), r: lo, min: top };
   if (!all(at, lo)) {                                          // the top weight was a jump too far: go up from the heaviest one that went well
     const ok = maxOf(last.sets, s => all(last.sets.filter(t => num(t.w) === num(s.w)), hi) ? num(s.w) : 0);
-    if (ok && up(ok) < top) return { say: `${top} kg was a big jump from ${ok} kg`, w: up(ok) };
+    if (ok && up(ok) < top) return { say: `${top} kg was a big jump from ${ok} kg`, w: up(ok), r: lo, min: Math.min(...last.sets.map(s => num(s.w)).filter(w => w > ok)) };
     return { say: `Stay at ${kg} and build up to ${lo} reps` };
   }
   return { say: `Stay at ${kg} and build up to ${hi} reps` };
+}
+/* What set j's boxes suggest, and what is saved if they are left alone: the new weight to try, or the same set last time. Lighter sets, such as warm-ups, stay as they were. */
+function suggest(it, j, last, tip) {
+  const q = last && (last.sets[j] || last.sets[last.sets.length - 1]);
+  if (!q) return { w: (S.ex[it.x] || {}).bw ? "0" : "", r: "" };
+  return tip && tip.w && num(q.w) >= tip.min ? { w: String(tip.w), r: String(tip.r) } : { w: String(num(q.w)), r: String(num(q.r)) };
 }
 const lastTime = (x, date, sid) => history(x).filter(h => h.d <= date && h.sid !== sid).pop();
 
