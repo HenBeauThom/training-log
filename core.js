@@ -36,8 +36,8 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const round = (n, p = 0) => Math.round(n * 10 ** p) / 10 ** p;
 
 
-/* A brand-new log: nothing planned, so the app asks for a schedule. Only new logs name a skin here: older ones without one stay on Blobski (skin.js). */
-const starter = () => ({ v: 1, ex: {}, weeks: {}, body: [], off: [], steps: {}, set: { rest: 90, sound: true, skin: "glacier" }, backup: "", plan: [] });
+/* A brand-new log: nothing planned, so the app asks for a schedule. */
+const starter = () => ({ v: 1, ex: {}, weeks: {}, body: [], off: [], steps: {}, set: { rest: 90, sound: true, skin: "blobski" }, backup: "", plan: [] });
 
 /* ---------- storage ---------- */
 let S = load();
