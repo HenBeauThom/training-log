@@ -1,5 +1,5 @@
 "use strict";
-const APP_VERSION = 29;                                        // keep in step with VERSION in sw.js
+const APP_VERSION = 30;                                        // keep in step with VERSION in sw.js
 const $ = (q, el = document) => el.querySelector(q);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const view = $("#view"), sheetEl = $("#sheet");
@@ -81,7 +81,7 @@ function homeScreen() {
   const d0 = DAYS.findIndex((_, d) => plus(cur, d) === today()), here = w.s.filter(s => s.day === d0), next = w.s.filter(s => s.day > d0 && !s.done).sort((a, b) => a.day - b.day)[0];
   const now = here.map(s => `<div class="card sess${s.done ? "" : " go"}"><a href="#session/${cur}/${s.id}"><h3>${esc(s.title)}</h3><span class="mut">${esc([s.done ? "Done" : "", describe(s), s.sub].filter(Boolean).join(" · "))}</span></a>${s.done ? `<span class="tick" aria-pressed="true"><i></i></span>` : startBtn(cur, s)}</div>`).join("")
     || `<div class="card nap">${pal("sleep")}<div class="grow"><h3>Rest day</h3><p class="mut">${next ? `Sloths swear by them. Next up: ${esc(next.title)} on ${DAYS[next.day]}.` : "Sloths swear by them."}</p><button class="chip" style="margin-top:10px" data-a="addsess" data-d="${d0}">+ Add session</button></div></div>`;
-  return `<header class="glass home"><div class="brand"><div><h1>Sloth Fitness</h1><p>You filthy sloth, you</p></div></div>${fresh ? "" : `<section class="hero"><div class="row count">${done ? `<span class="big${done > 9 ? " ten" : ""}">${done}</span>` : pal("sleep", "none")}<div class="grow"><p>So far this week</p><button class="of" data-a="goal" aria-label="${done} of ${goal} sessions. Change your weekly goal">${offDays(cur) >= OFF_DAYS ? (done ? "sessions, with time off" : "0, but time off") : done >= goal ? "Weekly goal hit!" : `${done ? "" : "0 "}of ${goal} sessions`}</button>${steps ? `<button class="of" data-a="mysteps">${steps.toLocaleString()} steps</button>` : ""}</div></div>
+  return `<header class="glass home"><div class="brand"><div><h1>Sloth Fitness</h1><p>You filthy sloth, you</p></div></div>${fresh ? "" : `<section class="hero"><div class="row count">${done ? `<span class="big${done > 9 ? " ten" : ""}">${done}</span>` : pal("crisps", "none")}<div class="grow"><p>So far this week</p><button class="of" data-a="goal" aria-label="${done} of ${goal} sessions. Change your weekly goal">${offDays(cur) >= OFF_DAYS ? (done ? "sessions, with time off" : "0, but time off") : done >= goal ? "Weekly goal hit!" : `${done ? "" : "0 "}of ${goal} sessions`}</button>${steps ? `<button class="of" data-a="mysteps">${steps.toLocaleString()} steps</button>` : ""}</div></div>
     ${dots(done, goal)}</section>`}</header>${welcome()}
     ${fresh ? `<button class="btn sec" data-a="addsess">Or just log one session</button>` : `<div class="dh"><h2>Today</h2><span class="mut">${DAYS[d0]} ${fmt(today())}</span></div>${now}`}${groupCards()}`;
 }

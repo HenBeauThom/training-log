@@ -65,6 +65,17 @@ const MOVES = {
     back: line([102, 10], [102, 111], 5) + line([88, 111], [116, 111], 4) + `<circle cx="102" cy="62" r="11" fill="${PAD}" stroke="none"/><circle cx="102" cy="62" r="3.5" fill="var(--card)" stroke="none"/>` }),
   sleep: (q, at = 0) => ({ s: 6, asleep: 1, back: line([10, 113], [112, 113], 4, PAD), over: [0, 1, 2].map(i => { const f = (at + i / 3) % 1; return `<path d="M${r1(86 + f * 14)} ${r1(78 - f * 44)}h${r1(4 + f * 5)}l${r1(-4 - f * 5)} ${r1(5 + f * 6)}h${r1(4 + f * 5)}" stroke="${INK}" stroke-width="2" opacity="${r1(Math.sin(f * Math.PI) * 10 / 10)}"/>`; }).join(""), round: 1,
     p: [{ h: [44, 103], t: 82, n: -8, L: [-50, -96], A: [100, 78] }, { h: [44, 102], t: 79, n: -5, L: [-50, -96], A: [100, 78] }, { h: [44, 103], t: 82, n: -8, L: [-50, -96], A: [100, 78] }] }),
+  /* in his armchair with a bag of crisps: rummage, up to the mouth, crunch, back for more */
+  crisps: (q, at = 0) => {
+    const ease = (a, b) => { const f = Math.max(0, Math.min(1, (at - a) / (b - a))); return f * f * (3 - 2 * f); }, up = ease(.2, .4) - ease(.62, .8), w = n => Math.sin(at * Math.PI * 2 * n), edge = "var(--frame)";
+    const dig = up ? 0 : w(9) * 1.4, hand = [-7 + up * 12, 72 + dig - up * 13], chew = at > .46 ? w(12) : 0, c = [57 + up * 7, hand[1] - 3 - up * 1.5];
+    const pose = { h: [60, 91], t: 0, n: chew * 1.6 + up * 3, u: chew * .5, f: [13, 110], a: hand, a2: [16, 83] };
+    const box = (x, y, wd, h, r) => `<rect x="${x}" y="${y}" width="${wd}" height="${h}" rx="${r}" fill="var(--tick)" stroke="${edge}" stroke-width="2"/>`;
+    const crumb = [0, 1, 2].map(i => { const f = (at - .48 - i * .05) / .22; return f > 0 && f < 1 ? `<circle cx="${r1(58 + i * 4 + f * (i - 1) * 5)}" cy="${r1(59 + f * f * 26)}" r="1.3" fill="#F5B82E"/>` : ""; }).join("");
+    return { front: 1, round: 1, s: 5, still: .36, p: [pose, pose], back: box(27, 28, 66, 74, 15) + box(33, 90, 54, 17, 6) + box(15, 66, 20, 44, 9) + box(85, 66, 20, 44, 9),
+      over: (at > .2 && at < .5 ? `<ellipse cx="${r1(c[0] - 4)}" cy="${r1(c[1])}" rx="5" ry="3.6" transform="rotate(-25 ${r1(c[0] - 4)} ${r1(c[1])})" fill="#F5B82E" stroke="#B97A14" stroke-width="1"/>` : "") + crumb
+        + `<g transform="rotate(-6 52 84)"><path d="M41 70l3 2 3-2 3 2 3-2 3 2 3-2 3 2V97l-3-2-3 2-3-2-3 2-3-2-3 2-3-2Z" fill="#D8412F" stroke="${edge}" stroke-width="1.6"/><circle cx="51.5" cy="84" r="6.4" fill="#FFF3D6"/><ellipse cx="51.5" cy="84" rx="4" ry="2.8" transform="rotate(-25 51.5 84)" fill="#F5B82E"/></g>` + claws([41, 85], [36, 83]) };
+  },
   wait: () => ({ front: 1, round: 1, s: 6, back: line([14, 113], [106, 113], 4, PAD), p: [{ h: [60, 98], t: -3, L: [72, -76], A: [38, 8] }, { h: [60, 98], t: 3, L: [72, -76], A: [38, 8] }, { h: [60, 98], t: -3, L: [72, -76], A: [38, 8] }] }),
   wave: () => ({ front: 1, round: 1, s: 1.6, p: [{ h: [60, 77], f: [8, 110], A: [120, 150], A2: [18, 6] }, { h: [60, 77], f: [8, 110], A: [120, 205], A2: [18, 6] }, { h: [60, 77], f: [8, 110], A: [120, 150], A2: [18, 6] }] }),
   reach: () => ({ front: 1, s: 5, p: [{ h: [57, 77], t: -20, A: [168, 188], f: [10, 110] }, { h: [63, 77], t: 20, A: [168, 188], f: [10, 110] }] }),
