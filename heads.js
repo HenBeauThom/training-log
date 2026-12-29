@@ -7,22 +7,22 @@ const HEADS = (() => {
   /* back is drawn behind the face, front over it */
   const HAIR = {
     short: h => ["", c("M12 21Q10 12 15 8Q19 3.5 26 4.5Q35 4.5 36.5 11Q37.5 15 36 21L34.6 21Q34.8 16 32.5 13.5Q27 15.5 22 12.5Q17 13.5 14.5 15.5Q13.6 18 13.4 21Z", h)],
-    long: h => [c("M10.5 21Q9 5 24 5T37.5 21Q38 30 41 38Q42 44 39 47H9Q6 44 7 38Q10 30 10.5 21Z", h), c("M24 7.500Q12.5 8 12 23Q11.6 31 9 37Q14 34 14.5 27Q15 17 24 9.500Q33 17 33.5 27Q34 34 39 37Q36.4 31 36 23Q35.5 8 24 7.500Z", h)],
-    bob: h => [c("M10 22Q8 5 24 5T38 22V32Q38 36 34 36H14Q10 36 10 32Z", h), c("M12.5 22Q12 9 24 8T35.5 22Q31 20 29 14.500Q22 20 12.5 22Z", h)],
+    long: h => [c("M10.5 21Q9 5 24 5T37.5 21Q38 30 41 38Q42 44 39 47H9Q6 44 7 38Q10 30 10.5 21Z", h), c("M24 7.5Q12.5 8 12 23Q11.6 31 9 37Q14 34 14.5 27Q15 17 24 9.5Q33 17 33.5 27Q34 34 39 37Q36.4 31 36 23Q35.5 8 24 7.5Z", h)],
+    bob: h => [c("M10 22Q8 5 24 5T38 22V32Q38 36 34 36H14Q10 36 10 32Z", h), c("M12.5 22Q12 9 24 8T35.5 22Q31 20 29 14.5Q22 20 12.5 22Z", h)],
     curly: h => [[[12, 15], [11, 23], [36, 15], [37, 23], [13, 30], [35, 30]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="6" fill="${h}"/>`).join(""), [[14, 12], [19, 8], [25, 7], [31, 9], [34, 13]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5" fill="${h}"/>`).join("")],
-    bun: h => [`<circle cx="24" cy="5.5" r="5" fill="${h}"/>`, c("M12.5 22Q11 7.5 24 7.500T35.5 22Q34 14 24 13T12.5 22Z", h)],
+    bun: h => [`<circle cx="24" cy="5.5" r="5" fill="${h}"/>`, c("M12.5 22Q11 7.5 24 7.5T35.5 22Q34 14 24 13T12.5 22Z", h)],
     bald: () => ["", ""]
   };
   const person = ({ skin, hair, style, beard, hoops, glasses, eye = "#4A3728" }) => {
     const [back, front] = HAIR[style](hair);
-    return back + c("M19 35H29V42Q36 43 38 48H10Q12 43 19 42Z", skin) + c("M9.5 48Q11 43.5 17.5 42.800Q24 47 30.5 42.800Q37 43.5 38.5 48Z", beard ? "#2B2735" : "#4F8A86") +
+    return back + c("M19 35H29V42Q36 43 38 48H10Q12 43 19 42Z", skin) + c("M9.5 48Q11 43.5 17.5 42.8Q24 47 30.5 42.8Q37 43.5 38.5 48Z", beard ? "#2B2735" : "#4F8A86") +
       `<ellipse cx="12.8" cy="24.5" rx="2.2" ry="3" fill="${skin}"/><ellipse cx="35.2" cy="24.5" rx="2.2" ry="3" fill="${skin}"/>` + c(FACE, skin) +
-      (beard ? c("M13 25Q14.5 29 18 29.500Q24 26.8 30 29.500Q33.5 29 35 25V26Q35 32 31 36Q27.5 39.5 24 39.500T17 36Q13 32 13 26Z", hair, 'opacity=".62"') : `<g fill="#E8836F" opacity=".3"><circle cx="16.8" cy="28.5" r="2.3"/><circle cx="31.2" cy="28.5" r="2.3"/></g>`) + front +
-      `<g fill="none" stroke="${hair}" stroke-width="1.5" stroke-linecap="round"><path d="M17 19.300Q19 17.9 21.3 18.900M26.7 18.900Q29 17.9 31 19.3"/></g>` +
-      `<g fill="#fff"><ellipse cx="19.3" cy="22.8" rx="2.3" ry="1.9"/><ellipse cx="28.7" cy="22.8" rx="2.3" ry="1.9"/></g><g fill="${eye}"><circle cx="19.4" cy="22.9" r="1.45"/><circle cx="28.6" cy="22.9" r="1.45"/></g><path d="M24 23.500Q23 27 24.6 27" fill="none" stroke="#000" opacity=".28" stroke-width="1.2" stroke-linecap="round"/>` +
-      (beard ? c("M19.5 30.600H28.500Q27.6 34.3 24 34.300T19.5 30.600Z", "#fff", 'stroke="#7A3B34" stroke-width=".8"') : `<path d="M20 31.300Q24 34.6 28 31.3" fill="none" stroke="#B4524C" stroke-width="1.7" stroke-linecap="round"/>`) +
+      (beard ? c("M13 25Q14.5 29 18 29.5Q24 26.8 30 29.5Q33.5 29 35 25V26Q35 32 31 36Q27.5 39.5 24 39.5T17 36Q13 32 13 26Z", hair, 'opacity=".62"') : `<g fill="#E8836F" opacity=".3"><circle cx="16.8" cy="28.5" r="2.3"/><circle cx="31.2" cy="28.5" r="2.3"/></g>`) + front +
+      `<g fill="none" stroke="${hair}" stroke-width="1.5" stroke-linecap="round"><path d="M17 19.3Q19 17.9 21.3 18.9M26.7 18.9Q29 17.9 31 19.3"/></g>` +
+      `<g fill="#fff"><ellipse cx="19.3" cy="22.8" rx="2.3" ry="1.9"/><ellipse cx="28.7" cy="22.8" rx="2.3" ry="1.9"/></g><g fill="${eye}"><circle cx="19.4" cy="22.9" r="1.45"/><circle cx="28.6" cy="22.9" r="1.45"/></g><path d="M24 23.5Q23 27 24.6 27" fill="none" stroke="#000" opacity=".28" stroke-width="1.2" stroke-linecap="round"/>` +
+      (beard ? c("M19.5 30.6H28.5Q27.6 34.3 24 34.3T19.5 30.6Z", "#fff", 'stroke="#7A3B34" stroke-width=".8"') : `<path d="M20 31.3Q24 34.6 28 31.3" fill="none" stroke="#B4524C" stroke-width="1.7" stroke-linecap="round"/>`) +
       (hoops ? `<g fill="none" stroke="#E2B23C" stroke-width="1.4"><circle cx="12.6" cy="30" r="2.3"/><circle cx="35.4" cy="30" r="2.3"/></g>` : "") +
-      (glasses ? `<g fill="none" stroke="#2B2735" stroke-width="1.2"><circle cx="19.3" cy="22.8" r="3.9"/><circle cx="28.7" cy="22.8" r="3.9"/><path d="M23.2 22.500h1.6"/></g>` : "");
+      (glasses ? `<g fill="none" stroke="#2B2735" stroke-width="1.2"><circle cx="19.3" cy="22.8" r="3.9"/><circle cx="28.7" cy="22.8" r="3.9"/><path d="M23.2 22.5h1.6"/></g>` : "");
   };
   const fair = "#F3C9A9", light = "#F0BD98", tan = "#D79B6C", deep = "#8A5636";
   return {

@@ -10,7 +10,7 @@
    Angles for limbs: 0 hangs down, 90 points right, 180 up. In front view, x is mirrored for the other side.
    A move is a function of the equipment letter (EQUIP in catalog.js) giving:
      p poses, played to and fro (round: played as a loop; rest: share of each step spent holding still)   hold what the hands carry   from where a cable or band starts   back/fore scenery */
-const { slo, act, pal, idle, MOVES, moveFor, slothFrame, face, coachFrame, calm } = (() => {
+const { slo, act, pal, idle, moveFor, slothFrame, face, coachFrame, calm } = (() => {
 const INK = "var(--ink2)", PAD = "var(--mark)", FUR = "#A08A6C", FAR = "#7E6A50", CREAM = "#F0E3CA", PATCH = "#5E4735";
 const line = (a, b, w, c = INK) => `<path d="M${a.map(r1)}L${b.map(r1)}" stroke="${c}" stroke-width="${w}"/>`;
 const r1 = n => Math.round(n * 10) / 10;
@@ -336,5 +336,5 @@ const loop = now => {
   for (const el of inView) if (!el.isConnected) { inView.delete(el); eye.unobserve(el); } else if (!sheetEl.open || sheetEl.contains(el)) paint(el, now);
 };
 addEventListener("DOMContentLoaded", () => requestAnimationFrame(loop));      // app.js has run by then
-return { slo, act, pal, idle, MOVES, moveFor, slothFrame, face, coachFrame, calm };
+return { slo, act, pal, idle, moveFor, slothFrame, face, coachFrame, calm };
 })();

@@ -29,12 +29,15 @@ const plus = (s, n) => { const d = day(s); d.setDate(d.getDate() + n); return is
 const mondayOf = s => plus(s, -((day(s).getDay() + 6) % 7));
 const today = () => iso(new Date());
 const fmt = s => day(s).getDate() + " " + MONTHS[day(s).getMonth()];
+const thisWeek = () => mondayOf(today());
+const isDate = s => /^\d{4}-\d\d-\d\d$/.test(s);
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const num = v => { const n = parseFloat(String(v == null ? "" : v).replace(",", ".")); return isFinite(n) ? n : 0; };
 const clone = o => JSON.parse(JSON.stringify(o));
 const round = (n, p = 0) => Math.round(n * 10 ** p) / 10 ** p;
-
+const plural = (n, word) => n + " " + word + (n === 1 ? "" : "s");
+const earliest = key => (a, b) => a[key] < b[key] ? -1 : a[key] > b[key] ? 1 : 0;      // for sort
 
 /* A brand-new log: nothing planned, so the app asks for a schedule. */
 const starter = () => ({ v: 1, ex: {}, weeks: {}, body: [], off: [], steps: {}, set: { rest: 90, sound: true, skin: "blobski" }, backup: "", plan: [] });
@@ -46,7 +49,7 @@ let index = null;   // history per exercise, rebuilt after a change
 
 function valid(o) {
   return !!o && o.v === 1 && [o.ex, o.weeks].every(v => v && typeof v === "object") && Array.isArray(o.plan) && Array.isArray(o.body) &&
-    Object.keys(o.weeks).every(k => /^\d{4}-\d\d-\d\d$/.test(k) && Array.isArray(o.weeks[k].s));
+    Object.keys(o.weeks).every(k => isDate(k) && Array.isArray(o.weeks[k].s));
 }
 function load() {
   let raw = null;
@@ -58,9 +61,8 @@ function load() {
 }
 function normal(o) {
   o.set = Object.assign({ rest: 90, sound: true }, o.set); o.backup = o.backup || "";
-  const date = /^\d{4}-\d\d-\d\d$/;
-  o.off = (Array.isArray(o.off) ? o.off : []).filter(f => f && date.test(f.from) && date.test(f.to) && f.from <= f.to && Object.hasOwn(OFF, f.kind));
-  o.steps = Object.fromEntries(Object.entries(o.steps || {}).filter(([d, n]) => date.test(d) && n > 0 && isFinite(n)));
+  o.off = (Array.isArray(o.off) ? o.off : []).filter(f => f && isDate(f.from) && isDate(f.to) && f.from <= f.to && Object.hasOwn(OFF, f.kind));
+  o.steps = Object.fromEntries(Object.entries(o.steps || {}).filter(([d, n]) => isDate(d) && n > 0 && isFinite(n)));
   /* yoga used to be saved as "other" */
   for (const s of o.plan.concat(...Object.values(o.weeks).map(w => w.s))) if (s.kind === "other" && /yoga/i.test(s.title)) s.kind = "yoga";
   return o;
@@ -84,7 +86,7 @@ const started = s => !!(s.done || s.note || s.km || s.min || s.yt || s.yl || s.i
 /* A plan edit reaches this week and later ones, except sessions already started or changed by hand. */
 function planChanged(id) {
   virt = {};
-  const now = mondayOf(today()), p = S.plan.find(q => q.id === id);
+  const now = thisWeek(), p = S.plan.find(q => q.id === id);
   for (const k in S.weeks) if (k >= now) {
     const w = S.weeks[k], i = w.s.findIndex(s => s.p === id);
     if (i < 0) { if (p && !(w.gone || []).includes(id)) w.s.push(fromPlan(p)); }
@@ -106,7 +108,7 @@ function history(x) {
       const sets = it.sets.filter(counts);
       if (sets.length) (index[it.x] = index[it.x] || []).push({ d: plus(k, s.day), k, sid: s.id, sets });
     }
-    for (const x in index) index[x].sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
+    for (const x in index) index[x].sort(earliest("d"));
   }
   return index[x] || [];
 }
@@ -133,7 +135,7 @@ function addItems(items, xs, make = i => i) {
   let end = items.length; while (end && last(items[end - 1].x)) end--;
   items.splice(end, 0, ...get(x => !isWarm(x))); items.push(...get(last)); items.unshift(...get(x => isWarm(x) && !last(x)));
 }
-const metricsFor = x => timed(x) ? ["mins", "long"] : S.ex[x] && S.ex[x].bw ? ["total", "reps", "top"] : ["e1rm", "top", "vol"];
+const metricsFor = x => timed(x) ? ["mins", "long"] : isBw(x) ? ["total", "reps", "top"] : ["e1rm", "top", "vol"];
 const series = (x, m, since) => history(x).filter(h => h.d >= since).map(h => ({ d: h.d, v: METRICS[m].f(h) })).filter(p => p.v > 0);
 
 /* Is this set the best ever, before this session? Bodyweight moves compare added weight, then reps. */
@@ -141,32 +143,33 @@ function isBest(x, set, k, sid, date) {
   if (!counts(set) || isWarm(x)) return false;
   const old = history(x).filter(h => h.d < date && !(h.k === k && h.sid === sid)).flatMap(h => h.sets);
   if (!old.length) return false;
-  if (S.ex[x].bw) return old.every(o => num(set.w) > num(o.w) || (num(set.w) === num(o.w) && num(set.r) > num(o.r)));
+  if (isBw(x)) return old.every(o => num(set.w) > num(o.w) || (num(set.w) === num(o.w) && num(set.r) > num(o.r)));
   return e1rm(set) > maxOf(old, e1rm) + .01;
 }
+/* Is it logged as reps, plus any added weight? */
+const isBw = x => !!(S.ex[x] || {}).bw;
 /* how strong a set is, for ranking sets of one exercise */
-const strength = (x, s) => S.ex[x].bw ? num(s.w) * 1000 + num(s.r) : e1rm(s);
+const strength = (x, s) => isBw(x) ? num(s.w) * 1000 + num(s.r) : e1rm(s);
 /* What to try next, from last time: go up once every set at the top weight reached the top of the target, otherwise build up to it.
    Gives { say }, or nothing where there is no sensible advice. With a new weight to try: w, the reps to start it at (r), and the lightest set it replaces (min). */
 function nextStep(it, last, date) {
   const x = it.x, e = S.ex[x] || {}, [lo, hi = lo] = (String(it.reps).match(/\d+/g) || []).map(Number);
   if (!last || !lo || hi > 30 || timed(x) || /assist/i.test(e.n) || /sec|min/i.test(it.reps)) return null;      // on an assisted machine, more weight is easier
   const top = maxOf(last.sets, s => num(s.w)), at = last.sets.filter(s => num(s.w) === top), kg = top + (e.bw ? " kg added" : " kg");
+  const all = (sets, n) => sets.every(s => num(s.r) >= n), step = w => w < 15 ? 1 : equip(x) === "d" ? 2 : w >= 100 && !e.bw ? 5 : 2.5, up = w => round(w + step(w), 2);
   if (last.d < plus(date, -28)) return { say: "It's been a while, so ease back in" };
-  if (!top) return !e.bw ? null : at.every(s => num(s.r) >= hi) ? { say: `Go for ${hi + 1} reps, or add a little weight` } : { say: `Build up to ${hi} reps on every set` };
-  const up = w => round(w + (w < 15 ? 1 : equip(x) === "d" ? 2 : w >= 100 && !e.bw ? 5 : 2.5), 2), all = (sets, n) => sets.every(s => num(s.r) >= n);
+  if (!top) return !e.bw ? null : all(at, hi) ? { say: `Go for ${hi + 1} reps, or add a little weight` } : { say: `Build up to ${hi} reps on every set` };
   if (all(at, hi) && at.length >= Math.min(2, it.sets.length)) return { say: `You hit ${hi} reps at ${top} kg`, w: up(top), r: lo, min: top };
   if (!all(at, lo)) {                                          // the top weight was a jump too far: go up from the heaviest one that went well
     const ok = maxOf(last.sets, s => all(last.sets.filter(t => num(t.w) === num(s.w)), hi) ? num(s.w) : 0);
     if (ok && up(ok) < top) return { say: `${top} kg was a big jump from ${ok} kg`, w: up(ok), r: lo, min: Math.min(...last.sets.map(s => num(s.w)).filter(w => w > ok)) };
-    return { say: `Stay at ${kg} and build up to ${lo} reps` };
   }
-  return { say: `Stay at ${kg} and build up to ${hi} reps` };
+  return { say: `Stay at ${kg} and build up to ${all(at, lo) ? hi : lo} reps` };
 }
 /* What set j's boxes suggest, and what is saved if they are left alone: the new weight to try, or the same set last time. Lighter sets, such as warm-ups, stay as they were. */
 function suggest(it, j, last, tip) {
   const q = last && (last.sets[j] || last.sets[last.sets.length - 1]);
-  if (!q) return { w: (S.ex[it.x] || {}).bw ? "0" : "", r: "" };
+  if (!q) return { w: isBw(it.x) ? "0" : "", r: "" };
   return tip && tip.w && num(q.w) >= tip.min ? { w: String(tip.w), r: String(tip.r) } : { w: String(num(q.w)), r: String(num(q.r)) };
 }
 const lastTime = (x, date, sid) => history(x).filter(h => h.d <= date && h.sid !== sid).pop();
@@ -175,18 +178,18 @@ const offOn = d => S.off.find(f => f.from <= d && d <= f.to);
 const offDays = k => DAYS.filter((_, i) => offOn(plus(k, i))).length;
 const offIn = (from, to) => S.off.filter(f => f.from <= to && f.to >= from);
 /* Weeks that count towards an average: finished, and not mostly time off. */
-function typical(w) { const past = w.filter(r => r.k < mondayOf(today())), on = past.filter(r => r.off < OFF_DAYS); return on.length ? on : past; }
+function typical(w) { const past = w.filter(r => r.k < thisWeek()), on = past.filter(r => r.off < OFF_DAYS); return on.length ? on : past; }
 /* The weekly goal: what they chose, or up to four of what they plan. */
 const goalOf = () => S.set.goal || Math.min(4, S.plan.length) || 4;
 function streakOf(w) {
-  let n = 0; const goal = goalOf(), now = mondayOf(today());
+  let n = 0; const goal = goalOf(), now = thisWeek();
   for (const r of [...w].reverse()) { if (r.done >= goal) n++; else if (r.k < now && r.off < OFF_DAYS) break; }
   return n;
 }
 
 /* One row per week from the first saved week in range up to now, empty weeks included. */
 function weekly(since) {
-  const now = mondayOf(today()), ks = Object.keys(S.weeks).filter(k => k <= now && k >= mondayOf(since) && S.weeks[k].s.some(started)).sort(), out = [];
+  const now = thisWeek(), ks = Object.keys(S.weeks).filter(k => k <= now && k >= mondayOf(since) && S.weeks[k].s.some(started)).sort(), out = [];
   if (ks.length) for (let k = ks[0]; k <= now; k = plus(k, 7)) {
     const r = { k, done: 0, of: 0, vol: 0, sets: 0, km: 0, m: {}, off: offDays(k) };
     if (S.weeks[k]) for (const s of S.weeks[k].s) {

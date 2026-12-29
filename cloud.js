@@ -51,6 +51,7 @@ function cloudNow() {
   for (const id of new Set([...Object.keys(p), ...Object.keys(seen || {})])) if (seen && p[id] !== seen[id]) C.mt[id] = now;
   seen = p; keepC(); reconcile();
 }
+/* A menu is open, or someone is typing. */
 const busy = () => sheetEl.open || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
 
 /* Compare three copies of every part: this phone's, the account's, and the last one both agreed on. */
@@ -105,7 +106,7 @@ function listen() {
     if ((R.tab === "progress" && ui.seg === "Group" || R.tab === "home") && !busy()) render();
   }, () => { }));
 }
-function stopAll() { stops.forEach(f => f()); stops = []; if (stepStop) stepStop(); stepStop = null; stepKey = ""; remote = {}; sent = {}; ready = false; crew = {}; crewIn = false; clearTimeout(later); }
+function stopAll() { stops.forEach(f => f()); stops = []; stopSteps(); remote = {}; sent = {}; ready = false; crew = {}; crewIn = false; clearTimeout(later); }
 
 /* First time this account is used on this phone: decide which log to keep. */
 async function firstTime() {
@@ -127,8 +128,8 @@ async function firstTime() {
       const o = clone(theirs);
       o.ex = Object.assign({}, S.ex, o.ex); o.steps = mostSteps(o.steps, S.steps);
       for (const k in S.weeks) if (!o.weeks[k] || !o.weeks[k].s.some(started)) o.weeks[k] = S.weeks[k];
-      o.body = S.body.filter(b => !o.body.some(c => c.d === b.d)).concat(o.body).sort((a, b) => a.d < b.d ? -1 : 1);
-      o.off = S.off.filter(f => !o.off.some(g => g.from <= f.to && g.to >= f.from)).concat(o.off).sort((a, b) => a.from < b.from ? -1 : 1);
+      o.body = S.body.filter(b => !o.body.some(c => c.d === b.d)).concat(o.body).sort(earliest("d"));
+      o.off = S.off.filter(f => !o.off.some(g => g.from <= f.to && g.to >= f.from)).concat(o.off).sort(earliest("from"));
       swapLog(o); own();
     }
   });
@@ -182,7 +183,8 @@ function newBests(from) {
   const out = [];
   for (const x in S.ex) {
     if (isWarm(x)) continue;
-    const score = s => strength(x, s); let top = 0, hit = null;
+    const score = s => strength(x, s);
+    let top = 0, hit = null;
     for (const h of history(x)) {
       const s = h.sets.reduce((a, b) => score(b) > score(a) ? b : a);
       if (top && score(s) > top + .01) hit = { n: S.ex[x].n.slice(0, 60), d: h.d };
@@ -197,8 +199,15 @@ const same = (a, b) => a === b || !!a && !!b && typeof a === "object" && typeof 
 /* Compared with what the group really has, never with a memory of having sent it: the app may have been closed before it got there. */
 function tellGroup() {
   if (!crewIn) return;
-  const now = mondayOf(today()), weeks = {};
-  for (let i = 0, k = now; i < 4; i++, k = plus(k, -7)) { const w = week(k); weeks[k] = { done: w.s.filter(s => s.done).length, of: goalOf(), steps: weekSteps(k) }; if (i < 2) Object.assign(weeks[k], { d: DAYS.map((_, n) => S.steps[plus(k, n)] || 0), s: DAYS.map((_, n) => plus(k, n) > today() ? 0 : w.s.filter(s => s.done && s.day === n).length) }); }
+  const now = thisWeek(), weeks = {};
+  for (let i = 0, k = now; i < 4; i++, k = plus(k, -7)) {
+    const w = week(k);
+    weeks[k] = { done: w.s.filter(s => s.done).length, of: goalOf(), steps: weekSteps(k) };
+    if (i < 2) Object.assign(weeks[k], {                       // day by day, for the news
+      d: DAYS.map((_, n) => S.steps[plus(k, n)] || 0),
+      s: DAYS.map((_, n) => plus(k, n) > today() ? 0 : w.s.filter(s => s.done && s.day === n).length)
+    });
+  }
   if (S.set.face) weeks.face = headOf(S.set.face);             // in here because the published rules allow no other field
   const b = { name: (S.set.name || "").slice(0, 30), weeks, bests: newBests(plus(now, -7)) };
   if (same(b, crew[me.uid])) return;
@@ -206,58 +215,63 @@ function tellGroup() {
 }
 /* Sloth of the week: half for sessions, half for steps, each as a share of the group's best that week. A dead heat is shared. */
 function slothOf(k) {
-  const us = Object.keys(crew).map(u => { const w = (crew[u].weeks || {})[k] || {}; return { u, done: num(w.done), steps: num(w.steps) }; }), most = f => Math.max(0, ...us.map(f));
+  const us = Object.keys(crew).map(u => { const w = weekOf(u, k); return { u, done: num(w.done), steps: num(w.steps) }; }), most = f => Math.max(0, ...us.map(f));
   const md = most(r => r.done), ms = most(r => r.steps); if (us.length < 2 || !md && !ms) return null;
   for (const r of us) r.score = (md ? r.done / md : 0) + (ms ? r.steps / ms : 0);
   const top = most(r => r.score); return us.filter(r => r.score > top - 1e-9);
 }
+const faceOf = u => (crew[u].weeks || {}).face, weekOf = (u, k) => (crew[u].weeks || {})[k] || {}, bestsOf = u => Array.isArray(crew[u].bests) ? crew[u].bests : [];
 const crewName = u => u === C.uid ? "You" : crew[u].name || "No name yet";
 const CROWN = `<svg class="crown" viewBox="0 0 34 22" aria-hidden="true"><path d="M3 19L1.5 5l8 6L17 1.5 24.5 11l8-6L31 19Z" fill="#F5B82E" stroke="var(--frame)" stroke-width="2" stroke-linejoin="round"/></svg>`;
 function crownCard(cls) {
-  const won = slothOf(plus(mondayOf(today()), -7)); if (!won) return "";
-  const said = r => `${r.done} ${r.done === 1 ? "session" : "sessions"}, ${r.steps.toLocaleString()} steps`;
-  return `<span class="row ${cls}">${won.slice(0, 2).map(r => `<span class="king">${CROWN}${headPic((crew[r.u].weeks || {}).face)}</span>`).join("")}<span class="grow"><small>Sloth of the week</small><b class="won">${esc(won.map(r => crewName(r.u)).join(" and "))}</b><small>${won.length > 1 ? "A dead heat last week" : "Last week: " + said(won[0])}</small></span></span>`;
+  const won = slothOf(plus(thisWeek(), -7)); if (!won) return "";
+  const said = r => `${plural(r.done, "session")}, ${r.steps.toLocaleString()} steps`;
+  return `<span class="row ${cls}">${won.slice(0, 2).map(r => `<span class="king">${CROWN}${headPic(faceOf(r.u))}</span>`).join("")}<span class="grow"><small>Sloth of the week</small><b class="won">${esc(won.map(r => crewName(r.u)).join(" and "))}</b><small>${won.length > 1 ? "A dead heat last week" : "Last week: " + said(won[0])}</small></span></span>`;
 }
 /* The last week's news: each person's day, and PRs. Steps count from yesterday, once a day is over; older days only if they were big. */
 const BIG_DAY = 10000;
 function news() {
   const out = [];
   for (const u of Object.keys(crew)) {
-    const ws = crew[u].weeks || {};
     for (let i = 0; i < 7; i++) {
-      const d = plus(today(), -i), k = mondayOf(d), w = ws[k] || {}, at = DAYS.findIndex((_, n) => plus(k, n) === d), n = num((w.s || [])[at]), st = i ? num((w.d || [])[at]) : 0;
-      const said = [n ? `${n} ${n === 1 ? "session" : "sessions"}` : "", st && (i === 1 || st >= BIG_DAY) ? st.toLocaleString() + " steps" : ""].filter(Boolean).join(" and ");
+      const d = plus(today(), -i), k = mondayOf(d), w = weekOf(u, k), at = DAYS.findIndex((_, n) => plus(k, n) === d), n = num((w.s || [])[at]), st = i ? num((w.d || [])[at]) : 0;
+      const said = [n ? plural(n, "session") : "", st && (i === 1 || st >= BIG_DAY) ? st.toLocaleString() + " steps" : ""].filter(Boolean).join(" and ");
       if (said) out.push({ u, d, t: "did " + said });
     }
-    for (const b of Array.isArray(crew[u].bests) ? crew[u].bests : []) if (b.d > plus(today(), -7) && b.d <= today()) out.push({ u, d: b.d, t: "hit a PR on " + b.n, pr: 1 });
+    for (const b of bestsOf(u)) if (b.d > plus(today(), -7) && b.d <= today()) out.push({ u, d: b.d, t: "hit a PR on " + b.n, pr: 1 });
   }
   return out.sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : (b.pr || 0) - (a.pr || 0)).slice(0, 8);
 }
 /* The group on the home screen. Only when there is someone to train with. */
 function groupCards() {
-  const k = mondayOf(today()), us = Object.keys(crew).sort((a, b) => (b === C.uid) - (a === C.uid)), lead = slothOf(k), crown = crownCard("champ big-champ"), feed = news();
+  const k = thisWeek(), us = Object.keys(crew).sort((a, b) => (b === C.uid) - (a === C.uid)), lead = slothOf(k), crown = crownCard("champ big-champ"), feed = news();
   if (!C.uid || us.length < 2) return "";
   const when = d => d === today() ? "Today" : d === plus(today(), -1) ? "Yesterday" : DAYS.find((_, n) => plus(mondayOf(d), n) === d);
-  return `<button class="card crew" data-a="group"><span class="row"><b class="grow">The sleuth this week</b><span class="mut">See all ›</span></span>${crown}${us.slice(0, 4).map(u => { const w = (crew[u].weeks || {})[k] || {}; return `<span class="row">${headPic((crew[u].weeks || {}).face)}<span class="grow"><b>${esc(crewName(u))}${lead && lead.length === 1 && lead[0].u === u ? ` <em>in front</em>` : ""}</b><small>${num(w.steps) ? num(w.steps).toLocaleString() + " steps" : "No steps yet"}</small></span><span class="val">${num(w.done)} of ${num(w.of)}</span></span>`; }).join("")}</button>
-    <h2>Sloth sightings</h2><div class="card list">${feed.map(f => `<div class="li">${headPic((crew[f.u].weeks || {}).face)}<span class="grow"><span><b class="in">${esc(crewName(f.u))}</b> ${esc(f.t)}</span><small>${when(f.d)}</small></span></div>`).join("") || `<p class="mut" style="padding:12px 0">Nothing to report. Disappointing, but on brand.</p>`}</div>`;
+  const row = u => {
+    const w = weekOf(u, k), first = lead && lead.length === 1 && lead[0].u === u;
+    return `<span class="row">${headPic(faceOf(u))}<span class="grow"><b>${esc(crewName(u))}${first ? ` <em>in front</em>` : ""}</b><small>${num(w.steps) ? num(w.steps).toLocaleString() + " steps" : "No steps yet"}</small></span><span class="val">${num(w.done)} of ${num(w.of)}</span></span>`;
+  };
+  return `<button class="card crew" data-a="group"><span class="row"><b class="grow">The sleuth this week</b><span class="mut">See all ›</span></span>${crown}${us.slice(0, 4).map(row).join("")}</button>
+    <h2>Sloth sightings</h2><div class="card list">${feed.map(f => `<div class="li">${headPic(faceOf(f.u))}<span class="grow"><span><b class="in">${esc(crewName(f.u))}</b> ${esc(f.t)}</span><small>${when(f.d)}</small></span></div>`).join("") || none("Nothing to report. Disappointing, but on brand.")}</div>`;
 }
 function groupView() {
   if (!C.uid) return `<div class="card"><h3>See how your group is doing</h3><p class="mut">Sign in to compare sessions, steps and new bests. Your weights, reps, notes, bodyweight and time off stay private.</p><button class="btn" data-a="signin">Sign in</button></div>`;
-  const k = ui.gw ? plus(mondayOf(today()), -7) : mondayOf(today()), by = ui.by || "done";
-  const rows = Object.keys(crew).map(u => ({ u, n: String(crew[u].name || "No name yet"), w: (crew[u].weeks || {})[k] || {}, f: (crew[u].weeks || {}).face, b: Array.isArray(crew[u].bests) ? crew[u].bests : [] })).sort((a, b) => num(b.w[by]) - num(a.w[by]) || a.n.localeCompare(b.n));
-  const top = Math.max(1, ...rows.map(r => num(r.w[by]))), bests = rows.flatMap(r => r.b.map(b => ({ n: r.n, f: r.f, b }))).filter(x => /^\d{4}-\d\d-\d\d$/.test(x.b.d)).sort((a, b) => a.b.d < b.b.d ? 1 : -1).slice(0, 15);
-  const lead = slothOf(mondayOf(today())), crown = crownCard("champ big-champ");
+  const k = ui.gw ? plus(thisWeek(), -7) : thisWeek(), by = ui.by || "done";
+  const rows = Object.keys(crew).map(u => ({ u, n: String(crew[u].name || "No name yet"), w: weekOf(u, k), f: faceOf(u), b: bestsOf(u) })).sort((a, b) => num(b.w[by]) - num(a.w[by]) || a.n.localeCompare(b.n));
+  const top = Math.max(1, ...rows.map(r => num(r.w[by]))), bests = rows.flatMap(r => r.b.map(b => ({ n: r.n, f: r.f, b }))).filter(x => isDate(x.b.d)).sort((a, b) => a.b.d < b.b.d ? 1 : -1).slice(0, 15);
+  const lead = slothOf(thisWeek()), crown = crownCard("champ big-champ");
   const race = crown || lead ? `<div class="card">${crown || `<h3>Sloth of the week</h3>`}<p class="mut" style="margin:10px 0 0">${lead ? `This week so far: <b>${esc(lead.map(r => crewName(r.u)).join(" and "))}</b> ${lead.length > 1 || lead[0].u === C.uid ? "are" : "is"} in front. ` : ""}Half for sessions, half for steps. Crowned every Monday.</p></div>` : "";
   return race + chips("gw", [[0, "This week"], [1, "Last week"]], ui.gw ? 1 : 0, true) + `<div class="card">${chips("by", [["done", "Sessions"], ["steps", "Steps"]], by, true)}
     ${rows.map(r => `<div class="gr"><div class="row"><b class="grow">${esc(r.n)}${r.u === C.uid ? ` <span class="mut">you</span>` : ""}</b><span class="val">${by === "done" ? num(r.w.done) + " of " + num(r.w.of) : num(r.w.steps).toLocaleString()}</span></div><div class="track" style="--p:${Math.min(1, num(r.w[by]) / top)}"><i></i>${headPic(r.f)}</div></div>`).join("") || `<p class="mut">Loading. This needs signal.</p>`}${S.set.face ? "" : `<button class="btn sec" data-a="heads">Choose your head</button>`}</div>
-    <h2>New bests</h2><div class="card list">${bests.map(({ n, f, b }) => `<div class="li">${headPic(f)}<span class="grow"><b>${esc(b.n)}</b><small>${esc(n)}, ${fmt(b.d)}</small></span><span class="val">PR achieved</span></div>`).join("") || `<p class="mut" style="padding:12px 0">None in the last two weeks.</p>`}</div>`;
+    <h2>New bests</h2><div class="card list">${bests.map(({ n, f, b }) => `<div class="li">${headPic(f)}<span class="grow"><b>${esc(b.n)}</b><small>${esc(n)}, ${fmt(b.d)}</small></span><span class="val">PR achieved</span></div>`).join("") || none("None in the last two weeks.")}</div>`;
 }
 
 /* ---------- steps from the iPhone Shortcut ---------- */
+function stopSteps() { if (stepStop) stepStop(); stepStop = null; stepKey = ""; }
 function watchSteps() {
   const k = S.set.stepKey || "";
   if (k === stepKey) return;
-  if (stepStop) stepStop(); stepStop = null; stepKey = k;
+  stopSteps(); stepKey = k;
   if (k) stepStop = db.collection(`steps/${k}/days`).onSnapshot(q => {
     const got = {}, done = [];
     q.forEach(d => { const m = /^(\d{4}-\d\d-\d\d)_([\d., ]+)$/.exec(d.id); if (m) got[m[1]] = Math.max(got[m[1]] || 0, Math.round(num(m[2].replace(/[, ]/g, "")))); done.push(d.ref); });
@@ -284,12 +298,12 @@ function stepSheet() {
 function stepsCard() {
   const from = since(), days = Object.keys(S.steps).filter(d => d >= from).sort();
   if (!days.length) return "";
-  const vs = days.map(d => S.steps[d]), long = S.set.stepsBy === "week"; let pts = [];
-  if (long) { const w = {}; for (const d of days) (w[mondayOf(d)] = w[mondayOf(d)] || []).push(S.steps[d]); for (let k = mondayOf(days[0]); k <= today(); k = plus(k, 7)) pts.push({ d: k, v: w[k] ? sum(w[k], v => v) / w[k].length : 0 }); }
+  const vs = days.map(d => S.steps[d]), mean = a => a.length ? sum(a, v => v) / a.length : 0, long = S.set.stepsBy === "week", pts = [];
+  if (long) for (let k = mondayOf(days[0]); k <= today(); k = plus(k, 7)) pts.push({ d: k, v: mean(DAYS.map((_, i) => plus(k, i)).filter(d => d >= from && S.steps[d]).map(d => S.steps[d])) });
   else for (let d = days[0]; d <= today(); d = plus(d, 1)) pts.push({ d, v: S.steps[d] || 0 });
   const then = draw;
   draw = () => { if (then) then(); chart($("#cs"), pts, { type: "bar", span: long ? 6 : 0, unit: "steps", label: "Steps", tip: p => (long ? "Week of " : "") + fmt(p.d) + ": " + (p.v ? Math.round(p.v).toLocaleString() + (long ? " a day" : "") : "none recorded") }); };
-  return `<div class="tiles"><div class="tile"><span class="big">${Math.round(sum(vs, v => v) / vs.length).toLocaleString()}</span><small>steps a day</small></div><div class="tile"><span class="big">${Math.max(...vs).toLocaleString()}</span><small>best day</small></div><div class="tile"><span class="big">${(S.steps[today()] || 0).toLocaleString()}</span><small>today so far</small></div></div><div class="card"><h3 style="margin-bottom:10px">Steps</h3>${chips("stepsby", [["day", "Each day"], ["week", "Weekly average"]], long ? "week" : "day", true)}<div class="chart" id="cs"></div></div>`;
+  return `${tiles([[Math.round(mean(vs)).toLocaleString(), "steps a day"], [Math.max(...vs).toLocaleString(), "best day"], [(S.steps[today()] || 0).toLocaleString(), "today so far"]])}<div class="card"><h3 style="margin-bottom:10px">Steps</h3>${chips("stepsby", [["day", "Each day"], ["week", "Weekly average"]], long ? "week" : "day", true)}<div class="chart" id="cs"></div></div>`;
 }
 
 /* ---------- the account card in More ---------- */
@@ -337,14 +351,15 @@ function cloudStart() {
   Object.assign(ACT, {
     signin() { signIn(false); }, signup() { signIn(true); }, signout: signOut, stepkey: newStepKey, steplink: stepSheet,
     retry() { trouble = ""; status(); C.uid ? listen() : firstTime(); },
-    stepsby(e) { S.set.stepsBy = e.dataset.v; commit(); render(); },
+    stepsby(e) { S.set.stepsBy = e.dataset.v; update(); },
     gw(e) { ui.gw = +e.dataset.v; render(); }, by(e) { ui.by = e.dataset.v; render(); }
   });
+  const undecided = () => me && !C.uid && !trouble && !sheetEl.open;                // signed in, but which log to keep is still open
   view.addEventListener("change", e => { if (e.target.id === "gname") { S.set.name = e.target.value.trim(); commit(); } });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) return cloudNow();
-    loadCloud(); if (me && !C.uid && !trouble && !sheetEl.open) firstTime(); else reconcile();
+    loadCloud(); if (undecided()) firstTime(); else reconcile();
   });
-  addEventListener("online", () => { loadCloud(); if (me && !C.uid && !trouble && !sheetEl.open) firstTime(); });
+  addEventListener("online", () => { loadCloud(); if (undecided()) firstTime(); });
   loadCloud();
 }
